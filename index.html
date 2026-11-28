@@ -544,6 +544,12 @@ function loadFallbackScript(src) {
     margin-bottom: 14px;
     color: #1A1D20;
   }
+tr:has(>td:first-child>strong:first-child) { background: #e5edf0; }
+
+  /* Center statistical tables; preserve raw-data modal layout. */
+  .table-wrap:not(#rawModalTable) th,
+  .table-wrap:not(#rawModalTable) td { text-align: center !important; vertical-align: middle; }
+  .table-wrap:not(#rawModalTable) .num-sub { text-align: center; }
 </style>
 </head>
 <body>
@@ -1572,6 +1578,10 @@ function getStaffList(records, roleKey) {
   });
 }
 
+// 全部 is display-only; unique original record objects prevent multi-staff double counting.
+function roleTotal(records,key) { return [...new Set(getStaffList(records,key).flatMap(e=>e[1]))]; }
+function withTotal(entries, rows) { return rows.length ? [['全部',rows],...entries] : entries; }
+function totalBarColor(color) { return ctx => ctx.dataIndex === 0 && String(ctx.chart.data.labels[0]).startsWith('全部') ? '#374B58' : color; }
 function renderEmbryologistTab(records, years, cutYm) {
   const roles = [
     { key: 'thawStaff', title: '解凍胚胎師（解凍胚胎技術員 / 解凍人）' },
@@ -1594,7 +1604,8 @@ function renderEmbryologistTab(records, years, cutYm) {
     const sheetRows = [];
     let rowsHtml = '';
 
-    staffEntries.forEach(([name, list]) => {
+    withTotal(staffEntries, roleTotal(records,role.key)).forEach(([name, list]) => {
+      const isTotal = name === '全部';
       const n = list.length;
       const sacList = list.filter(r => r.sacPos === 1);
       const fhbList = list.filter(r => r.fhbPos === 1);
@@ -1603,7 +1614,7 @@ function renderEmbryologistTab(records, years, cutYm) {
 
       const othN = allAssigned.length - n;
       const othSac = totSacAll - sac;
-      const pSac = fisherExactTwoSided(sac, n - sac, othSac, othN - othSac);
+      const pSac = isTotal ? 1 : fisherExactTwoSided(sac, n - sac, othSac, othN - othSac);
 
       const trkList = list.filter(r => r.isTracked);
       const trkPregList = trkList.filter(r => r.sacPos === 1);
@@ -1616,7 +1627,7 @@ function renderEmbryologistTab(records, years, cutYm) {
       const trkLb = trkLbList.length;
       const othTrkResN = trkResolvedAll.length - trkResN;
       const othTrkLb = totLbResolved - trkLb;
-      const pLb = trkResN > 0 ? fisherExactTwoSided(trkLb, trkResN - trkLb, othTrkLb, othTrkResN - othTrkLb) : 1.0;
+      const pLb = !isTotal && trkResN > 0 ? fisherExactTwoSided(trkLb, trkResN - trkLb, othTrkLb, othTrkResN - othTrkLb) : 1.0;
 
       const lossDenom = trkLb + trkLossList.length;
 
@@ -1626,14 +1637,14 @@ function renderEmbryologistTab(records, years, cutYm) {
         return `<td><strong>${pct(ysacList.length, yl.length)}</strong> <span class="num-sub">(${drillCell(`${ysacList.length}/${yl.length}`, `${roleShort}【${name}】${y} 懷孕週期明細`, ysacList, yl, 'preg')})</span></td>`;
       }).join('');
 
-      const sigSacBadge = n < 5 ? `<span class="badge badge-na">樣本過小</span>` :
+      const sigSacBadge = isTotal ? '—' : n < 5 ? `<span class="badge badge-na">樣本過小</span>` :
         (pSac < 0.05 ? `<span class="badge badge-sig">顯著差異 (p=${pSac.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異 (p=${pSac.toFixed(3)})</span>`);
 
-      const sigLbBadge = trkResN < 5 ? `<span class="badge badge-na">樣本過小</span>` :
+      const sigLbBadge = isTotal ? '—' : trkResN < 5 ? `<span class="badge badge-na">樣本過小</span>` :
         (pLb < 0.05 ? `<span class="badge badge-sig">顯著差異 (p=${pLb.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異 (p=${pLb.toFixed(3)})</span>`);
 
       rowsHtml += `<tr>
-        <td>${name}</td>
+        <td>${name === "全部" ? "<strong>全部</strong>" : name}</td>
         <td>${drillCell(n, `${roleShort}【${name}】全部經手週期`, list)}</td>
         ${yrCols}
         <td><strong>${pct(sac, n)}</strong> <span class="num-sub">(${drillCell(`${sac}/${n}`, `${roleShort}【${name}】臨床懷孕 (sac≥1) 明細`, sacList, list, 'preg')})</span></td>
@@ -1651,9 +1662,9 @@ function renderEmbryologistTab(records, years, cutYm) {
         rowObj[`${y}_懷孕率`] = pct(ysac, yl.length);
       });
       rowObj['合計懷孕率'] = pct(sac, n);
-      rowObj['懷孕率_Fisher_p值'] = Number(pSac.toFixed(4));
+      rowObj['懷孕率_Fisher_p值'] = isTotal ? null : Number(pSac.toFixed(4));
       rowObj[`已結案活產率(≤${cutYm})`] = pct(trkLb, trkResN);
-      rowObj['活產率_Fisher_p值'] = Number(pLb.toFixed(4));
+      rowObj['活產率_Fisher_p值'] = isTotal ? null : Number(pLb.toFixed(4));
       rowObj[`流產率(≤${cutYm})`] = pct(trkLossList.length, lossDenom);
       rowObj[`追蹤中空白筆數(≤${cutYm})`] = trkPendingList.length;
       sheetRows.push(rowObj);
@@ -1695,7 +1706,7 @@ function renderEmbryologistTab(records, years, cutYm) {
 
   roles.forEach((role, idx) => {
     const roleShort = role.title.split('（')[0];
-    const staffEntries = getStaffList(records, role.key).filter(e => e[1].length >= 5);
+    const staffEntries = withTotal(getStaffList(records, role.key).filter(e => e[1].length >= 5), roleTotal(records,role.key));
     const labels = staffEntries.map(e => e[0]);
     const yearColors = [
       NATURE_PALETTE.dustyTeal,
@@ -1711,13 +1722,13 @@ function renderEmbryologistTab(records, years, cutYm) {
         return pctNum(yl.reduce((s, r) => s + r.sacPos, 0), yl.length);
       }),
       backgroundColor: yearColors[yi % yearColors.length],
-      borderRadius: 0
+      borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
     }));
     sacDatasets.push({
       label: '合計懷孕率 (sac)',
       data: staffEntries.map(([, list]) => pctNum(list.reduce((s, r) => s + r.sacPos, 0), list.length)),
       backgroundColor: NATURE_PALETTE.mutedBlueGray,
-      borderRadius: 0
+      borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
     });
 
     destroyChart(`sac_${idx}`);
@@ -1740,7 +1751,7 @@ function renderEmbryologistTab(records, years, cutYm) {
               return pctNum(ml.filter(r => r.lbStatus === 'LIVE_BIRTH').length, ml.length);
             }),
             backgroundColor: NATURE_PALETTE.dustyTeal,
-            borderRadius: 0
+            borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
           },
           {
             label: `流產率 (活產=0或FHB=0 / 已結案懷孕)`,
@@ -1749,7 +1760,7 @@ function renderEmbryologistTab(records, years, cutYm) {
               return pctNum(ml.filter(r => r.lbStatus === 'CONFIRMED_LOSS').length, ml.length);
             }),
             backgroundColor: NATURE_PALETTE.softCoral,
-            borderRadius: 0
+            borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
           }
         ]
       },
@@ -1773,7 +1784,7 @@ function renderQualityTab(records) {
     let rowsHtml = '';
     const sheetRows = [];
 
-    entries.forEach(([name, list]) => {
+    withTotal(entries,roleTotal(records,role.key)).forEach(([name, list]) => {
       const n = list.length;
       const avgAge = (list.reduce((s, r) => s + (isNaN(r.age) ? 0 : r.age), 0) / n).toFixed(1);
       const donorN = list.filter(r => r.isDonor).length;
@@ -1792,7 +1803,7 @@ function renderQualityTab(records) {
       const biopsyTd = isBiopsyRole ? '' : `<td>${pct(pgtList.length, n)}</td>`;
 
       rowsHtml += `<tr>
-        <td>${name}</td>
+        <td>${name === "全部" ? "<strong>全部</strong>" : name}</td>
         <td>${drillCell(n, `${roleShortQ}【${name}】全部經手週期`, list)}</td>
         <td>${avgAge} 歲</td>
         <td>${pct(donorN, n)}</td>
@@ -1851,7 +1862,7 @@ function renderQualityTab(records) {
   document.getElementById('tab-qual').innerHTML = html;
 
   roles.forEach((role, idx) => {
-    const entries = getStaffList(records, role.key).filter(e => e[1].length >= 5);
+    const entries = withTotal(getStaffList(records, role.key).filter(e => e[1].length >= 5),roleTotal(records,role.key));
     destroyChart(`qual_${idx}`);
     charts[`qual_${idx}`] = (typeof Chart === 'undefined') ? null : new Chart(document.getElementById(`chart_qual_${idx}`), {
       type: 'bar',
@@ -1862,19 +1873,19 @@ function renderQualityTab(records) {
             label: '植入 Euploid 佔比',
             data: entries.map(([, l]) => { const p = l.filter(r => r.biopsy); return pctNum(p.filter(r => r.pgt === 'Euploid').length, p.length); }),
             backgroundColor: NATURE_PALETTE.mutedBlueGray,
-            borderRadius: 0
+            borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
           },
           {
             label: '植入 AA 級佔比',
             data: entries.map(([, l]) => pctNum(l.filter(r => r.grade === 'AA (頂級)').length, l.length)),
             backgroundColor: NATURE_PALETTE.dustyTeal,
-            borderRadius: 0
+            borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
           },
           {
             label: '植入 C 級佔比',
             data: entries.map(([, l]) => pctNum(l.filter(r => r.grade === 'BC/CB/CC (較差)').length, l.length)),
             backgroundColor: NATURE_PALETTE.softCoral,
-            borderRadius: 0
+            borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
           }
         ]
       },
@@ -1897,13 +1908,14 @@ function renderDoctorTab(records, cutYm) {
   let rowsHtml = '';
   const sheetRows = [];
 
-  docEntries.forEach(([doc, list]) => {
+  withTotal(docEntries,records).forEach(([doc, list]) => {
+    const isTotal = doc === '全部';
     const n = list.length;
     const sacList = list.filter(r => r.sacPos === 1);
     const fhbList = list.filter(r => r.fhbPos === 1);
     const sac = sacList.length;
     const fhb = fhbList.length;
-    const pSac = fisherExactTwoSided(sac, n - sac, totSacAll - sac, (records.length - n) - (totSacAll - sac));
+    const pSac = isTotal ? 1 : fisherExactTwoSided(sac, n - sac, totSacAll - sac, (records.length - n) - (totSacAll - sac));
 
     const trkList = list.filter(r => r.isTracked);
     const trkPregList = trkList.filter(r => r.sacPos === 1);
@@ -1913,7 +1925,7 @@ function renderDoctorTab(records, cutYm) {
     const trkPendingList = trkPregList.filter(r => r.lbStatus === 'PENDING');
 
     const trkLb = trkLbList.length;
-    const pLb = trkResolved.length > 0 ? fisherExactTwoSided(trkLb, trkResolved.length - trkLb, totLbResolved - trkLb, (trkResolvedAll.length - trkResolved.length) - (totLbResolved - trkLb)) : 1.0;
+    const pLb = !isTotal && trkResolved.length > 0 ? fisherExactTwoSided(trkLb, trkResolved.length - trkLb, totLbResolved - trkLb, (trkResolvedAll.length - trkResolved.length) - (totLbResolved - trkLb)) : 1.0;
     const lossDenom = trkLb + trkLossList.length;
 
     const avgAge = (list.reduce((s, r) => s + (isNaN(r.age) ? 0 : r.age), 0) / n).toFixed(1);
@@ -1923,11 +1935,11 @@ function renderDoctorTab(records, cutYm) {
     const aaN = list.filter(r => r.grade === 'AA (頂級)').length;
     const avgEt = (list.reduce((s, r) => s + r.etCount, 0) / n).toFixed(2);
 
-    const sigBadge = n < 10 ? `<span class="badge badge-na">樣本較少</span>` :
+    const sigBadge = isTotal ? '—' : n < 10 ? `<span class="badge badge-na">樣本較少</span>` :
       (pSac < 0.05 ? `<span class="badge badge-sig">顯著差異 (p=${pSac.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異 (p=${pSac.toFixed(3)})</span>`);
 
     rowsHtml += `<tr>
-      <td>${doc}</td>
+      <td>${doc === "全部" ? "<strong>全部</strong>" : doc}</td>
       <td>${drillCell(n, `【${doc}】全部植入週期`, list)}</td>
       <td><strong>${pct(sac, n)}</strong> <span class="num-sub">(${drillCell(`${sac}/${n}`, `【${doc}】臨床懷孕 (sac≥1) 明細`, sacList, list, 'preg')})</span></td>
       <td class="col-center">${sigBadge}</td>
@@ -1944,8 +1956,8 @@ function renderDoctorTab(records, cutYm) {
 
     sheetRows.push({
       '主治醫師': doc, '總週期數': n, '懷孕數(sac)': sac,
-      '臨床懷孕率': pct(sac, n), 'vs全院懷孕率_p值': Number(pSac.toFixed(4)),
-      [`已結案活產率(≤${cutYm})`]: pct(trkLb, trkResolved.length), 'vs全院活產率_p值': Number(pLb.toFixed(4)),
+      '臨床懷孕率': pct(sac, n), 'vs全院懷孕率_p值': isTotal ? null : Number(pSac.toFixed(4)),
+      [`已結案活產率(≤${cutYm})`]: pct(trkLb, trkResolved.length), 'vs全院活產率_p值': isTotal ? null : Number(pLb.toFixed(4)),
       [`流產率(≤${cutYm})`]: pct(trkLossList.length, lossDenom),
       [`追蹤中空白筆數(≤${cutYm})`]: trkPendingList.length,
       '病患平均年齡': Number(avgAge), '受贈卵比例': pct(donorN, n),
@@ -1977,7 +1989,7 @@ function renderDoctorTab(records, cutYm) {
     </div>
   `;
 
-  const mainDocs = docEntries.filter(e => e[1].length >= 15);
+  const mainDocs = withTotal(docEntries.filter(e => e[1].length >= 15),records);
   destroyChart('doc');
   charts['doc'] = (typeof Chart === 'undefined') ? null : new Chart(document.getElementById('chart_doc'), {
     type: 'bar',
@@ -1988,13 +2000,13 @@ function renderDoctorTab(records, cutYm) {
           label: '臨床懷孕率 (sac ≥ 1)',
           data: mainDocs.map(([, l]) => pctNum(l.reduce((s, r) => s + r.sacPos, 0), l.length)),
           backgroundColor: NATURE_PALETTE.mutedBlueGray,
-          borderRadius: 0
+          borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
         },
         {
           label: `已結案活產率 (≤${cutYm})`,
           data: mainDocs.map(([, l]) => { const ml = l.filter(r => r.isTracked && !(r.sacPos === 1 && r.lbStatus === 'PENDING')); return pctNum(ml.filter(r => r.lbStatus === 'LIVE_BIRTH').length, ml.length); }),
           backgroundColor: NATURE_PALETTE.dustyTeal,
-          borderRadius: 0
+          borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
         }
       ]
     },
@@ -2009,12 +2021,12 @@ function renderStratTab(records) {
   function buildDonorSection(dType, badgeLabel) {
     const groups = [];
     const groupLists = [];
-    ageOrder.forEach(ageGrp => {
-      ['有切片(PGT)', '無切片'].forEach(pType => {
+    ['全部',...ageOrder].forEach(ageGrp => {
+      (ageGrp === '全部' ? ['全部'] : ['有切片(PGT)', '無切片']).forEach(pType => {
         const sub = records.filter(r =>
           (r.isDonor ? '捐贈/受贈' : '非捐贈(自卵)') === dType &&
-          r.ageBin === ageGrp &&
-          (r.biopsy ? '有切片(PGT)' : '無切片') === pType
+          (ageGrp === '全部' || r.ageBin === ageGrp) &&
+          (pType === '全部' || (r.biopsy ? '有切片(PGT)' : '無切片') === pType)
         );
         if (sub.length > 0) {
           const sacList = sub.filter(r => r.sacPos === 1);
@@ -2100,29 +2112,29 @@ function renderStratTab(records) {
   charts['strat'] = (typeof Chart === 'undefined') ? null : new Chart(document.getElementById('chart_strat'), {
     type: 'bar',
     data: {
-      labels: ageOrder,
+      labels: ['全部',...ageOrder],
       datasets: [
         {
           label: '自卵 — 有切片 (PGT)',
-          data: ageOrder.map(a => { const s = records.filter(r => !r.isDonor && r.ageBin === a && r.biopsy); return pctNum(s.reduce((x,y)=>x+y.sacPos,0), s.length); }),
+          data: ['全部',...ageOrder].map(a => { const s = records.filter(r => !r.isDonor && (a === '全部' || r.ageBin === a) && r.biopsy); return pctNum(s.reduce((x,y)=>x+y.sacPos,0), s.length); }),
           backgroundColor: NATURE_PALETTE.mutedBlueGray,
-          borderRadius: 0
+          borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
         },
         {
           label: '自卵 — 無切片 (Non-PGT)',
-          data: ageOrder.map(a => { const s = records.filter(r => !r.isDonor && r.ageBin === a && !r.biopsy); return pctNum(s.reduce((x,y)=>x+y.sacPos,0), s.length); }),
+          data: ['全部',...ageOrder].map(a => { const s = records.filter(r => !r.isDonor && (a === '全部' || r.ageBin === a) && !r.biopsy); return pctNum(s.reduce((x,y)=>x+y.sacPos,0), s.length); }),
           backgroundColor: NATURE_PALETTE.softCoral,
-          borderRadius: 0
+          borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
         },
         {
           label: '捐贈/受贈 — 整體 (Donor)',
-          data: ageOrder.map(a => { const s = records.filter(r => r.isDonor && r.ageBin === a); return pctNum(s.reduce((x,y)=>x+y.sacPos,0), s.length); }),
+          data: ['全部',...ageOrder].map(a => { const s = records.filter(r => r.isDonor && (a === '全部' || r.ageBin === a)); return pctNum(s.reduce((x,y)=>x+y.sacPos,0), s.length); }),
           backgroundColor: NATURE_PALETTE.dustyTeal,
-          borderRadius: 0
+          borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
         }
       ]
     },
-    options: outcomeChartOptions(buildScientificChartOptions('各年齡層 × 切片 (PGT) × 捐贈狀態 臨床懷孕率比較', 'Clinical Pregnancy Rate (%)'), (d,i)=>records.filter(r=>r.ageBin===ageOrder[i]&&(d===2?r.isDonor:!r.isDonor&&r.biopsy===(d===0))))
+    options: outcomeChartOptions(buildScientificChartOptions('各年齡層 × 切片 (PGT) × 捐贈狀態 臨床懷孕率比較', 'Clinical Pregnancy Rate (%)'), (d,i)=>records.filter(r=>(i===0||r.ageBin===ageOrder[i-1])&&(d===2?r.isDonor:!r.isDonor&&r.biopsy===(d===0))))
   });
 }
 
@@ -2145,7 +2157,8 @@ function buildControlChart(canvasId, titleText, yTitle, labels, values, counts, 
   const l2 = Math.max(0, Number((mean - 2 * sd).toFixed(1)));
   const l3 = Math.max(0, Number((mean - 3 * sd).toFixed(1)));
 
-  const pointColors = values.map(v => {
+  const pointColors = values.map((v,i) => {
+    if (String(labels[i]).startsWith("全部")) return "#374B58";
     if (sd > 0 && v < mean - 3 * sd) return '#B91C1C'; // < -3SD Action
     if (sd > 0 && v < mean - 2 * sd) return '#D97706'; // < -2SD Warning
     if (sd > 0 && v > mean + 3 * sd) return '#244B80';
@@ -2178,6 +2191,7 @@ function buildControlChart(canvasId, titleText, yTitle, labels, values, counts, 
         if (ctx.datasetIndex === 0) {
           const i = ctx.dataIndex;
           const v = values[i];
+          if (String(labels[i]).startsWith("全部")) return [`整體：${v.toFixed(1)}% (n=${counts[i]})`,"不納入 Mean / SD 計算", "點擊查看原始資料"];
           const z = sd > 0 ? ((v - mean) / sd).toFixed(2) : '0.00';
           let flag = sd > 0 ? '正常區間 (±2SD內)' : 'SD 為零或樣本不足，無法判讀';
           if (sd > 0 && v < mean - 3 * sd) flag = '⚠️ 跌破 -3SD (Action Limit)';
@@ -2450,10 +2464,10 @@ function renderReportTab(records, years, cutYm) {
     const rates = entries.map(([,l]) => l.filter(r => r.sacPos === 1).length / l.length * 100);
     const {mean,sd} = calcMeanSd(rates);
     const alerts = entries.flatMap(([person,l],i) => sd > 0 && Math.abs(rates[i]-mean)>2*sd ? [`${person}（n=${l.length}，${rates[i].toFixed(1)}%，${((rates[i]-mean)/sd).toFixed(2)} SD）`] : []);
-    return {key,name,entries,rates,mean,sd,alerts};
+    return {key,name,entries,rates,mean,sd,alerts,total: key === "doctor" ? records : roleTotal(records,key)};
   });
   const qcSummary = qcGroups.map(g => `${g.name}：${g.entries.length} 人（n≥5）；${g.entries.length<2 || !g.sd ? 'SD 不足以判讀' : `Mean ${g.mean.toFixed(1)}%，SD ${g.sd.toFixed(1)} 個百分點；${g.alerts.length ? g.alerts.join('、') : '未見超出 ±2SD 的人員'}`}`);
-  exportSheets['人員品管比較'] = qcGroups.flatMap(g => g.entries.map(([person,l],i) => ({'職務':g.name,'人員':person,'週期數':l.length,'臨床懷孕率(%)':g.rates[i],'Mean(%)':g.mean,'SD(百分點)':g.sd,'偏離SD':g.sd ? (g.rates[i]-g.mean)/g.sd : null})));
+  exportSheets['人員品管比較'] = qcGroups.flatMap(g => [...(g.total.length ? [{'職務':g.name,'人員':'全部','週期數':g.total.length,'臨床懷孕率(%)':g.total.filter(r=>r.sacPos===1).length/g.total.length*100,'Mean(%)':null,'SD(百分點)':null,'偏離SD':null}] : []), ...g.entries.map(([person,l],i) => ({'職務':g.name,'人員':person,'週期數':l.length,'臨床懷孕率(%)':g.rates[i],'Mean(%)':g.mean,'SD(百分點)':g.sd,'偏離SD':g.sd ? (g.rates[i]-g.mean)/g.sd : null}))]);
 
   exportSheets['客觀品管分析摘要'] = [
     { '分析構面': '1. 整體臨床表現', '摘要內容': `共 ${totN} 週期，臨床懷孕率 ${overallSacRate.toFixed(1)}%，已結案活產率 ${overallLbRate.toFixed(1)}%，流產率 ${overallLossRate.toFixed(1)}%，病患平均年齡 ${avgAgeAll.toFixed(1)} 歲。` },
@@ -2477,8 +2491,8 @@ function renderReportTab(records, years, cutYm) {
       </div>
       <div class="desc">點擊月度數據點可查看當月全部符合篩選條件的原始個案，並匯出 Excel。</div>
       <div class="chart-row" style="grid-template-columns:1fr;">
-        <div class="chart-box" style="height:380px;"><canvas id="chart_ctrl_month"></canvas></div>
-        ${qcGroups.map(g => `<div><div class="desc"><strong>${g.name}</strong>｜${g.entries.length} 人（每人 n≥5）｜${g.entries.length<2 || !g.sd ? 'SD 不足以判讀' : `Mean ${g.mean.toFixed(1)}%，SD ${g.sd.toFixed(1)} 個百分點`}</div>${g.entries.length ? `<div class="chart-box" style="height:460px;"><canvas id="chart_ctrl_${g.key}"></canvas></div>` : '<div class="notice">目前無符合最低週期數的人員。</div>'}</div>`).join('')}
+        <div class="desc"><strong>全部：${overallSacRate.toFixed(1)}%（${drillCell(`${sacN}/${totN}`, "全院 全部", records)}）</strong>｜不納入月度 Mean / SD 計算</div><div class="chart-box" style="height:380px;"><canvas id="chart_ctrl_month"></canvas></div>
+        ${qcGroups.map(g => `<div><div class="desc"><strong>${g.name}</strong>｜${g.entries.length} 人（每人 n≥5）｜${g.entries.length<2 || !g.sd ? 'SD 不足以判讀' : `Mean ${g.mean.toFixed(1)}%，SD ${g.sd.toFixed(1)} 個百分點`}</div>${g.total.length ? `<div class="chart-box" style="height:460px;"><canvas id="chart_ctrl_${g.key}"></canvas></div>` : '<div class="notice">目前無符合最低週期數的人員。</div>'}</div>`).join('')}
       </div>
       <div class="desc">人員柱狀圖採 0–100% Y 軸，柱頂顯示懷孕率，點擊柱子可查看原始個案。各職務以符合 n≥5 的人員懷孕率等權平均及樣本 SD 計算；僅為描述性內部警示，非正式時間序列管制或統計顯著性判定。樣本數與個案組成不同，不宜直接歸因於個人技術。</div>
     </div>
@@ -2550,10 +2564,11 @@ function renderReportTab(records, years, cutYm) {
   );
 
   qcGroups.forEach(g => {
-    if (!g.entries.length) { destroyChart('chart_ctrl_'+g.key); return; }
+    if (!g.total.length) { destroyChart('chart_ctrl_'+g.key); return; }
+    const totalRate = g.total.filter(r=>r.sacPos===1).length/g.total.length*100;
     buildControlChart('chart_ctrl_'+g.key, `${g.name} 臨床懷孕率比較 (Mean ± 2SD / 3SD)`,
-      'Clinical Pregnancy Rate (%)', g.entries.map(([person,l]) => `${person} (n=${l.length})`),
-      g.rates, g.entries.map(([,l]) => l.length), g.mean, g.sd, g.entries.map(([,l]) => l));
+      'Clinical Pregnancy Rate (%)', [`全部 (n=${g.total.length})`,...g.entries.map(([person,l]) => `${person} (n=${l.length})`)],
+      [totalRate,...g.rates], [g.total.length,...g.entries.map(([,l]) => l.length)], g.mean, g.sd, [g.total,...g.entries.map(([,l]) => l)]);
   });
 }
 
