@@ -579,6 +579,10 @@ body:has(#dashboard[style*="display: none"]) > header p {max-width:1000px;margin
 body > header, body > header > h1, body > header > p {text-align:center !important;}
 body > header > h1, body > header > p {margin-left:auto !important;margin-right:auto !important;}
 </style><style id="qcGuideStyle">.qc-guide-entry{display:flex;justify-content:flex-end;margin:0 auto 8px;max-width:1600px;padding:0 16px}.qc-guide-entry button,#qcGuide button{font:inherit;cursor:pointer;border:1px solid var(--border);background:white;color:var(--primary-dark);border-radius:8px;padding:8px 12px}#qcGuide{width:min(850px,94vw);max-height:88vh;border:1px solid var(--border);border-radius:16px;padding:0;color:var(--text);background:var(--bg);box-shadow:0 16px 60px #0003}#qcGuide::backdrop{background:#28343b88}#qcGuide .qg-top{position:sticky;top:0;background:var(--header-bg);padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;z-index:1}#qcGuide .qg-content{padding:16px 20px;line-height:1.8}#qcGuide details{background:white;border:1px solid var(--border);border-radius:9px;margin:10px 0;padding:12px 15px}#qcGuide summary{cursor:pointer;font-weight:700;color:var(--primary-dark)}#qcGuide p{margin:10px 0 0;white-space:normal}#qcGuide a{color:var(--primary-dark)}@media(max-width:600px){#qcGuide .qg-content{padding:10px}#qcGuide .qg-top{padding:12px}}@media print{body.qc-guide-print>*:not(#qcGuide){display:none!important}body.qc-guide-print #qcGuide{position:static!important;display:block!important;width:100%;max-height:none;overflow:visible;border:0;box-shadow:none;margin:0}body.qc-guide-print #qcGuide .qg-actions{display:none}body.qc-guide-print #qcGuide details{break-inside:avoid}body.qc-guide-print #qcGuide::backdrop{display:none}}</style>
+
+<style id="qcHeaderDesktopLine">
+@media (min-width: 1200px) { body > header > p { max-width: none !important; white-space: nowrap; text-align: center !important; font-size: clamp(11px, 0.9vw, 13px); } }
+</style>
 </head>
 <body class="qc-landing">
 <header>
