@@ -1680,10 +1680,10 @@ function renderEmbryologistTab(records, years, cutYm) {
       }).join('');
 
       const sigSacBadge = isTotal ? '—' : n < 5 ? `<span class="badge badge-na">樣本過小</span>` :
-        (pSac < 0.05 ? `<span class="badge badge-sig">顯著差異 (p=${pSac.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異 (p=${pSac.toFixed(3)})</span>`);
+        (pSac < 0.05 ? `<span class="badge badge-sig">顯著差異 (p=${pSac.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異</span>`);
 
       const sigLbBadge = isTotal ? '—' : trkResN < 5 ? `<span class="badge badge-na">樣本過小</span>` :
-        (pLb < 0.05 ? `<span class="badge badge-sig">顯著差異 (p=${pLb.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異 (p=${pLb.toFixed(3)})</span>`);
+        (pLb < 0.05 ? `<span class="badge badge-sig">顯著差異 (p=${pLb.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異</span>`);
 
       rowsHtml += `<tr>
         <td>${name === "全部" ? "<strong>全部</strong>" : name}</td>
@@ -1981,7 +1981,7 @@ function renderDoctorTab(records, cutYm) {
     const avgEt = (list.reduce((s, r) => s + r.etCount, 0) / n).toFixed(2);
 
     const sigBadge = isTotal ? '—' : n < 10 ? `<span class="badge badge-na">樣本較少</span>` :
-      (pSac < 0.05 ? `<span class="badge badge-sig">顯著差異 (p=${pSac.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異 (p=${pSac.toFixed(3)})</span>`);
+      (pSac < 0.05 ? `<span class="badge badge-sig">顯著差異 (p=${pSac.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異</span>`);
 
     rowsHtml += `<tr>
       <td>${doc === "全部" ? "<strong>全部</strong>" : doc}</td>
