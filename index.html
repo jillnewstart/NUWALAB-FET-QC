@@ -1386,7 +1386,7 @@ function populateMultiSelectFilters() {
     });
     rowStaffSet.forEach(n => staffCycles.set(n, (staffCycles.get(n) || 0) + 1));
   });
-  const sortedDocs = [...docCount.entries()].sort((a, b) => b[1] - a[1]);
+  const sortedDocs = [...docCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'));
   const docBox = document.getElementById('f_doctor');
   docBox.innerHTML = sortedDocs.map(([d, c]) =>
     `<label class="chk-pill"><span class="chk-pill-left"><input type="checkbox" value="${d}" onchange="onCheckboxFilterChange(this)"><span class="chk-pill-name" title="${d}">${d}</span></span><span class="chk-pill-count">${c}</span></label>`
@@ -1601,8 +1601,19 @@ function getMasterStaffOrder() {
     .map(e => e[0]);
 }
 
+function getMasterDoctorOrder() {
+  const counts = new Map();
+  rawRows.forEach(r => {
+    const fetVal = getCol(r, 'isFet');
+    if (fetVal !== null && Number(fetVal) !== 1 && String(fetVal).trim() !== '是') return;
+    const v = getCol(r, 'doctor');
+    const name = v ? String(v).trim() : '未知';
+    counts.set(name, (counts.get(name) || 0) + 1);
+  });
+  return [...counts.entries()].sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0], 'zh-Hant')).map(e=>e[0]);
+}
 function getStaffList(records, roleKey) {
-  const masterOrder = getMasterStaffOrder();
+  const masterOrder = roleKey === 'doctor' ? getMasterDoctorOrder() : getMasterStaffOrder();
   const map = new Map();
   records.forEach(r => {
     const list = Array.isArray(r[roleKey]) ? r[roleKey] : (r[roleKey] ? [r[roleKey]] : []);
@@ -1947,7 +1958,7 @@ function renderDoctorTab(records, cutYm) {
     if (!docMap.has(r.doctor)) docMap.set(r.doctor, []);
     docMap.get(r.doctor).push(r);
   });
-  const docEntries = [...docMap.entries()].sort((a, b) => b[1].length - a[1].length);
+  const docEntries = getStaffList(records, 'doctor');
   const totSacAll = records.reduce((s, r) => s + r.sacPos, 0);
   const trkResolvedAll = records.filter(r => r.isTracked && !(r.sacPos === 1 && r.lbStatus === 'PENDING'));
   const totLbResolved = trkResolvedAll.reduce((s, r) => s + r.lbPos, 0);
