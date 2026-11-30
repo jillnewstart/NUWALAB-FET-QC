@@ -586,6 +586,7 @@ body > header > h1, body > header > p {margin-left:auto !important;margin-right:
 <style id="qcLandingPolish">body:has(#dashboard[style*="display:none"]) > .qc-guide-entry,body:has(#dashboard[style*="display: none"]) > .qc-guide-entry{display:none!important}#placeholder .qc53features>span{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:145px;padding:12px 18px}#placeholder .qc53features svg{color:var(--primary-dark)}#placeholder .qc53features strong{font-size:14px;color:var(--heading)}#placeholder .qc53features small{font-size:12px;color:var(--muted)}#placeholder .qc-landing-guide{max-width:520px;margin:24px auto 0;padding-top:16px;border-top:1px solid var(--border);text-align:center;color:var(--muted);font-size:12px}#placeholder .qc-landing-guide button{display:inline-flex;align-items:center;gap:8px;background:transparent;border:0;color:var(--primary-dark);font-size:15px;font-weight:600;cursor:pointer;padding:6px 12px}#placeholder .qc-landing-guide button:hover{text-decoration:underline}#placeholder .qc-landing-guide button svg{width:19px;height:19px}</style>
 <style id="qcLandingCompact">@media (min-width: 801px){#placeholder{margin:clamp(12px,2.5vh,24px) auto!important;padding:clamp(18px,3.5vh,36px) 24px!important}#placeholder .qc53brand{gap:6px;margin-bottom:clamp(12px,2vh,20px)}#placeholder .qc53brand>svg{width:56px;height:56px}#placeholder .qc53format{margin-bottom:14px}#placeholder .qc53features{margin-top:18px}#placeholder .qc53features>span{padding:9px 18px;gap:4px}#placeholder .qc-landing-guide{margin-top:16px;padding-top:10px}}@media (min-width:801px) and (max-height:740px){#placeholder{margin:10px auto!important;padding:14px 24px!important}#placeholder .qc53brand{gap:3px;margin-bottom:10px}#placeholder .qc53brand>svg{width:44px;height:44px}#placeholder .qc53features{margin-top:12px}#placeholder .qc-landing-guide{margin-top:10px;padding-top:6px}}</style>
 <style id="qcRateReadability">#tab-emb td strong:has(+ .num-sub),#tab-qual td strong:has(+ .num-sub),#tab-doc td strong:has(+ .num-sub),#tab-strat td strong:has(+ .num-sub){display:block;white-space:nowrap;text-align:center}#tab-emb td strong + .num-sub,#tab-qual td strong + .num-sub,#tab-doc td strong + .num-sub,#tab-strat td strong + .num-sub{display:block;min-width:0;text-align:center;white-space:nowrap;font-size:12px;line-height:1.5}#tab-emb td,#tab-qual td,#tab-doc td,#tab-strat td{vertical-align:middle}</style>
+<style id="qcDirectionalBadge">#tab-emb .badge,#tab-doc .badge{display:inline-flex;align-items:center;justify-content:center;width:92px;min-height:26px;box-sizing:border-box;white-space:nowrap}#tab-emb .badge-sig-high,#tab-doc .badge-sig-high{background:#EAF1F7;color:#426D94;border-color:#B9CDDF}.qc-sig-p{display:block;font-size:11px;line-height:1.4;margin-top:3px;color:#5C6368}</style>
 </head>
 <body class="qc-landing">
 <header>
@@ -1681,10 +1682,10 @@ function renderEmbryologistTab(records, years, cutYm) {
       }).join('');
 
       const sigSacBadge = isTotal ? '—' : n < 5 ? `<span class="badge badge-na">樣本過小</span>` :
-        (pSac < 0.05 ? `<span class="badge badge-sig">顯著差異 (p=${pSac.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異</span>`);
+        (pSac < 0.05 ? `<span class="badge ${sac*(othN)>othSac*(n)?'badge-sig-high':'badge-sig'}">${sac*(othN)>othSac*(n)?'顯著高於':'顯著低於'}</span><span class="qc-sig-p">(p=${pSac.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異</span>`);
 
       const sigLbBadge = isTotal ? '—' : trkResN < 5 ? `<span class="badge badge-na">樣本過小</span>` :
-        (pLb < 0.05 ? `<span class="badge badge-sig">顯著差異 (p=${pLb.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異</span>`);
+        (pLb < 0.05 ? `<span class="badge ${trkLb*(othTrkResN)>othTrkLb*(trkResN)?'badge-sig-high':'badge-sig'}">${trkLb*(othTrkResN)>othTrkLb*(trkResN)?'顯著高於':'顯著低於'}</span><span class="qc-sig-p">(p=${pLb.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異</span>`);
 
       rowsHtml += `<tr>
         <td>${name === "全部" ? "<strong>全部</strong>" : name}</td>
@@ -1982,7 +1983,7 @@ function renderDoctorTab(records, cutYm) {
     const avgEt = (list.reduce((s, r) => s + r.etCount, 0) / n).toFixed(2);
 
     const sigBadge = isTotal ? '—' : n < 10 ? `<span class="badge badge-na">樣本較少</span>` :
-      (pSac < 0.05 ? `<span class="badge badge-sig">顯著差異 (p=${pSac.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異</span>`);
+      (pSac < 0.05 ? `<span class="badge ${sac*(records.length-n)>(totSacAll-sac)*(n)?'badge-sig-high':'badge-sig'}">${sac*(records.length-n)>(totSacAll-sac)*(n)?'顯著高於':'顯著低於'}</span><span class="qc-sig-p">(p=${pSac.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異</span>`);
 
     rowsHtml += `<tr>
       <td>${doc === "全部" ? "<strong>全部</strong>" : doc}</td>
