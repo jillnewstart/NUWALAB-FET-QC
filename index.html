@@ -939,16 +939,16 @@ let mcFiles=[], mcBusy=false;
 function mcPanel(){let el=document.getElementById('mcPanel');if(!el){el=document.createElement('div');el.id='mcPanel';el.className='card';document.getElementById('loadedFileName').parentElement.parentElement.after(el);}el.innerHTML='<h3>院區資料管理</h3>'+mcFiles.map((f,i)=>`<div style="margin:6px 0"><label><input type="checkbox" ${f.active?'checked':''} onchange="mcToggle(${i},this.checked)"> ${qcEsc(f.site)} ｜ ${qcEsc(f.name)} ｜ ${f.rows.length} 筆 ｜ ${f.mapped?'智慧辨識':'原始格式'}</label> <button class="btn btn-sm btn-reset" onclick="mcRemove(${i})">移除</button></div>`).join('')+'<button class="btn btn-sm btn-reset" onclick="mcAll()">全部院區</button> <button class="btn btn-sm btn-reset" onclick="document.getElementById(\'fileInput\').click()">追加檔案</button><p>目前分析：'+qcEsc([...new Set(mcFiles.filter(f=>f.active).map(f=>f.site))].join('、'))+'；比較基準為選取資料範圍。</p>';}
 function mcRefresh(){const active=mcFiles.filter(f=>f.active);rawRows=active.flatMap(f=>f.rows);qcMapped=active.some(f=>f.mapped);qcMapping={liveBirth:active.some(f=>!f.mapped||f.mapping.liveBirth)};mcPanel();document.getElementById('loadedFileName').textContent='已載入 '+active.length+' 個檔案';if(!rawRows.length){document.getElementById('dashboard').style.display='none';return;}autoSetDates();populateMultiSelectFilters();runAnalysis();}
 function mcToggle(i,v){mcFiles[i].active=v;mcRefresh();}function mcRemove(i){mcFiles.splice(i,1);mcRefresh();}function mcAll(){mcFiles.forEach(f=>f.active=true);mcRefresh();}
-async function mcLoad(files){if(mcBusy)return;mcBusy=true;try{for(const f of Array.from(files))await loadExcelFile(f);}finally{mcBusy=false;}}
+const mcQueue=[]; async function mcLoad(files){mcQueue.push(...Array.from(files||[]));if(mcBusy)return;mcBusy=true;try{while(mcQueue.length)await loadExcelFile(mcQueue.shift());}finally{mcBusy=false;}}
 const qcLabels={etDate:'植入日期',isFet:'植入類型（FET=1／解凍）',doctor:'主治醫師',age:'年齡',thawStaff:'解凍人員',etStaff:'植入人員',biopsyStaff:'切片人員',freezeStaff:'冷凍人員',etCount:'植入顆數',sac:'Sac 數（臨床懷孕）',fhb:'FHB',liveBirth:'活產數',pgt:'PGT 詳細結果',grade:'胚胎等級',donor:'捐贈來源',biopsyFlag:'是否切片（0／1）'};
 function qcEsc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function qcMapRows(rows){qcMapped=false;qcMapping={};if(!rows.length)return rows;
 const keys=Object.keys(rows[0]).filter(k=>k!=='__excelRow');const norm=x=>String(x).replace(/\s+/g,'').toLowerCase();
 const legacy= ['etDate','isFet','sac','pgt','donor','liveBirth'].every(k=>COL_ALIASES[k].some(a=>keys.some(h=>norm(h)===norm(a))));if(legacy)return rows;
-const extra={etDate:['Unnamed: 0','__EMPTY_0','日期','ET Date'],isFet:['類型','Transfer Type'],sac:['Sac數','Sac count'],biopsyFlag:['PGS(0=未切片,1=有切片)','是否切片']};
+const ty=['11','類型','PGS','embryo grade','ICSI/INS'].every(k=>keys.some(h=>norm(h)===norm(k))); const extra={etDate:['Unnamed: 0','__EMPTY_0','日期','ET Date',...(ty?['11']:[])],isFet:['類型','Transfer Type'],sac:['Sac數','Sac count'],biopsyFlag:['PGS(0=未切片,1=有切片)','是否切片',...(ty?['PGS']:[])],doctor:['Dr.'],etCount:['ET No.'],etStaff:['ET胚胎師'],biopsyStaff:['biopsy'],freezeStaff:ty?['ICSI/INS']:[],grade:['embryo grade'],pgt:ty?['embryo grade']:[]};
 const d=document.createElement('dialog');d.style.cssText='width:min(720px,92vw);max-height:85vh;overflow:auto;border:1px solid #ccc;border-radius:14px;padding:24px;background:white;color:#263747';
-d.innerHTML='<h2>智慧欄位辨識確認</h2><p>請確認欄位臨床意義。每列須代表一個植入週期。未提供的欄位不視為陰性。辨識後沿用原本六大分頁。Sac 未知的週期不納入成效分析；缺少活產欄不計算活產及流產率。</p>'+Object.entries(qcLabels).map(([k,l])=>{const a=[...(COL_ALIASES[k]||[]),...(extra[k]||[])];const hit=keys.find(h=>a.some(x=>norm(x)===norm(h)));return '<label style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0">'+qcEsc(l)+'<select data-k="'+k+'"><option value="">未提供</option>'+keys.map(h=>'<option '+(h===hit?'selected':'')+' value="'+qcEsc(h)+'">'+qcEsc(h)+'</option>').join('')+'</select></label>'}).join('')+'<label><input type="checkbox" id="qcConfirm"> 我確認欄位意義及每列一個週期</label><p><button id="qcApply">確認並分析</button> <button id="qcCancel">取消</button></p>';document.body.append(d);d.showModal();
-return await new Promise((resolve,reject)=>{const cancel=()=>{d.remove();reject(new Error('已取消欄位確認'));};d.oncancel=e=>{e.preventDefault();cancel();};d.querySelector('#qcCancel').onclick=cancel;d.querySelector('#qcApply').onclick=()=>{if(!d.querySelector('#qcConfirm').checked)return alert('請先確認欄位意義');const m={};d.querySelectorAll('select').forEach(x=>m[x.dataset.k]=x.value);if(!m.etDate||!m.isFet||!m.sac)return alert('須確認植入日期、植入類型及 Sac 欄位');qcMapping=m;qcMapped=true;d.remove();resolve(rows.map(r=>{const o={...r,__qcOriginal:{...r}};for(const [k,h] of Object.entries(m)){if(!COL_ALIASES[k])continue;if(!h){o[COL_ALIASES[k][0]]=null;continue;}let v=r[h];if(k==='isFet'){const t=String(v??'').trim().toLowerCase();v=['1','是','fet','解凍','冷凍','解凍植入'].includes(t)?1:['0','否','fresh','新鮮','新鮮植入'].includes(t)?0:null;}o[COL_ALIASES[k][0]]=v;}o.__qcBiopsy=m.biopsyFlag?String(r[m.biopsyFlag]??'').trim():null;return o;}));};});}
+d.innerHTML='<h2>智慧欄位辨識確認</h2><p>請確認欄位臨床意義。每列須代表一個植入週期。未提供的欄位不視為陰性。辨識後沿用原本六大分頁。已對映 Sac 欄位時，空白視為未懷孕；無效非空白數值不納入成效分析；缺少活產欄不計算活產及流產率。</p>'+Object.entries(qcLabels).map(([k,l])=>{const a=[...(COL_ALIASES[k]||[]),...(extra[k]||[])];const hit=keys.find(h=>a.some(x=>norm(x)===norm(h)));return '<label style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0">'+qcEsc(l)+'<select data-k="'+k+'"><option value="">未提供</option>'+keys.map(h=>'<option '+(h===hit?'selected':'')+' value="'+qcEsc(h)+'">'+qcEsc(h)+'</option>').join('')+'</select></label>'}).join('')+'<label><input type="checkbox" id="qcConfirm"> 我確認欄位意義及每列一個週期</label><p><button id="qcApply">確認並分析</button> <button id="qcCancel">取消</button></p>';document.body.append(d);d.showModal();
+return await new Promise((resolve,reject)=>{const cancel=()=>{d.remove();reject(new Error('已取消欄位確認'));};d.oncancel=e=>{e.preventDefault();cancel();};d.querySelector('#qcCancel').onclick=cancel;d.querySelector('#qcApply').onclick=()=>{if(!d.querySelector('#qcConfirm').checked)return alert('請先確認欄位意義');const m={};d.querySelectorAll('select').forEach(x=>m[x.dataset.k]=x.value);if(!m.etDate||!m.isFet||!m.sac)return alert('須確認植入日期、植入類型及 Sac 欄位');qcMapping=m;qcMapped=true;d.remove();resolve(rows.map(r=>{const o={...r,__qcOriginal:{...r}};for(const [k,h] of Object.entries(m)){if(!COL_ALIASES[k])continue;if(!h){o[COL_ALIASES[k][0]]=null;continue;}let v=r[h];if(k==='isFet'){const t=String(v??'').trim().toLowerCase();v=['1','是','fet','解凍','冷凍','解凍植入'].includes(t)?1:['0','否','fresh','新鮮','新鮮植入'].includes(t)?0:null;}o[COL_ALIASES[k][0]]=v;}o.__qcBiopsy=m.biopsyFlag?String(r[m.biopsyFlag]??'').trim().toUpperCase():null;if(ty&&o.__qcBiopsy==='V')o.__qcBiopsy='1';if(ty&&m.pgt&&m.pgt===m.grade){const t=String(r[m.pgt]??'');const hits=t.match(/\b(?:euploidy?\b#*|aneuploidy?\b|low\s*mosaic(?:ism)?|high\s*mosaic(?:ism)?|wild\s*type|carrier|no\s*signal)\b#*/gi)||[];o[COL_ALIASES.pgt[0]]=hits.join(',')||null;}return o;}));};});}
 async function loadExcelFile(file) {
   if (!file) return;
   showUploadStatus(`⏳ 正在載入「<strong>${file.name}</strong>」並解析資料，請稍候...`, false);
@@ -1057,7 +1057,7 @@ function parseSheetWithSmartHeader(sheet) {
   for (let i = 0; i < Math.min(10, matrix.length); i++) {
     const rowStrs = (matrix[i] || []).map(c => String(c || '').replace(/\s+/g, ''));
     const hits = keyHints.filter(h => rowStrs.some(s => s.includes(h.replace(/\s+/g, '')))).length;
-    if (hits >= 2) {
+    if (hits >= 2 || ['11','類型','PGS','embryograde','ICSI/INS'].every(h=>rowStrs.includes(h))) {
       headerRowIdx = i;
       break;
     }
@@ -1083,7 +1083,7 @@ function parseDate(val) {
     const d = new Date(Math.round((val - 25569) * 86400 * 1000));
     return isNaN(d) ? null : d;
   }
-  const s = String(val).trim().replace(/\//g, '-');
+  const s = String(val).trim().replace(/\//g, '-').replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/, '$1T$2');
   const d = new Date(s);
   return isNaN(d) ? null : d;
 }
@@ -1490,7 +1490,7 @@ function runAnalysis() {
 
 
     const sacRaw=getCol(r,'sac');
-    if(r.__mcMapped && (sacRaw==null || String(sacRaw).trim()==='' || !Number.isInteger(Number(sacRaw)) || Number(sacRaw)<0)) return;
+    if(r.__mcMapped && (!r.__mcMapping.sac || (sacRaw!=null && String(sacRaw).trim()!=='' && (!Number.isInteger(Number(sacRaw)) || Number(sacRaw)<0)))) return;
     const sacPos = Number(getCol(r, 'sac')) >= 1 ? 1 : 0;
     const fhbRaw = getCol(r, 'fhb');
     const fhbStr = (fhbRaw === null || fhbRaw === undefined) ? '' : String(fhbRaw).trim();
@@ -1516,8 +1516,8 @@ function runAnalysis() {
     const isTracked = hasLbColumn && (lbCut ? (d <= lbCut) : true);
 
     const pgtRaw = getCol(r, 'pgt');
-    const biopsy = r.__mcMapped && !r.__mcMapping.pgt ? (r.__qcBiopsy==='1'?true:r.__qcBiopsy==='0'?false:null) : hasBiopsy(pgtRaw);
-    const pgt = r.__mcMapped && !r.__mcMapping.pgt ? (biopsy===false?'無切片':'未知') : classifyPGT(pgtRaw);
+    const biopsy = r.__mcMapped && r.__mcMapping.biopsyFlag ? (r.__qcBiopsy==='1'?true:r.__qcBiopsy==='0'?false:hasBiopsy(pgtRaw)?true:null) : r.__mcMapped && !r.__mcMapping.pgt ? null : hasBiopsy(pgtRaw);
+    const pgt = r.__mcMapped && (!r.__mcMapping.pgt || (r.__mcMapping.biopsyFlag && !hasBiopsy(pgtRaw))) ? (biopsy===false?'無切片':'未知') : classifyPGT(pgtRaw);
     const grade = classifyGrade(getCol(r, 'grade'));
     const donorRaw = getCol(r, 'donor');
     const donorName = donorRaw ? String(donorRaw).trim() : '無';
