@@ -605,8 +605,9 @@ body > header > h1, body > header > p {margin-left:auto !important;margin-right:
     <div class="qc53brand"><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#EFE7E3"/><circle cx="32" cy="32" r="24" fill="#fff" stroke="#547A95" stroke-width="1.5"/><g fill="#D8A19A" stroke="#B98D88"><circle cx="24" cy="24" r="10"/><circle cx="40" cy="24" r="10"/><circle cx="24" cy="40" r="10"/><circle cx="40" cy="40" r="10"/></g></svg><div>FET QA Dashboard</div><span>Frozen Embryo Transfer Quality Assurance</span></div><h2 style="color: var(--heading); font-size: 20px; margin-bottom: 8px;">匯入 FET 統計 Excel 檔案，開始分析</h2>
     <details class="qc53format"><summary>查看支援的 Excel 欄位</summary><p class="desc">支援標準系統匯出格式（包含：主治醫師、療程開始時年齡、解凍胚胎技術員、是否解凍胚胎植入、植入日期、植入等級、植入胚胎數量、胚胎資料_植入胚胎PGS/PGD、植入胚胎師、sac、FHB、活產數、捐贈/受贈病患姓名、D5 觀察人員、D5 觀察確認人員）</p></details>
     <div style="display:inline-flex; align-items:center; gap:12px; background:#F8F3F1; padding:12px 20px; border-radius:6px; border:1px dashed var(--primary);">
-      <input type="file" id="fileInput" multiple accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onclick="this.value=null" style="font-size:13.5px;">
+      <input type="file" id="fileInput" multiple accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" style="font-size:13.5px;">
     </div>
+    <div id="qcMobileReady" style="font-size:12px;color:var(--muted);margin-top:10px;">若選檔後無反應，請使用 Safari 開啟正式網頁（iPhone 檔案預覽可能不支援 JavaScript）。</div>
     <div style="font-size:12px; color:var(--muted); margin-top:10px;">可直接選擇檔案，或將 Excel 檔案拖曳至此框內；上傳後將自動進入完整分析儀表板與篩選器</div>
     <div class="qc53features"><span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M6 15l5-5 4 3 5-7"/></svg><strong>臨床成效</strong><small>CPR / LBR / MR</small></span><span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 18h18M3 12h18" stroke-dasharray="2 3"/><path d="m3 14 5-4 4 5 4-7 5 3"/></svg><strong>品質監測</strong><small>SD / Z-score</small></span><span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></svg><strong>個人品管</strong><small>KPI Reports</small></span></div><div class="qc-landing-guide"><button type="button" aria-haspopup="dialog" onclick="document.getElementById('qcGuideOpen').click()"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v15M12 6C8 3 4 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-2-1-6-1-10 2Z"/></svg> 系統使用手冊</button><div>操作指南・統計方法・品質判讀</div></div><div id="uploadStatusMsg" style="display:none; max-width:680px; margin:16px auto 0; padding:10px 14px; border-radius:5px; font-size:13px; text-align:left;"></div>
   </div>
@@ -892,6 +893,8 @@ function buildScientificChartOptions(titleText, yAxisTitle) {
 function showUploadStatus(msg, isError) {
   const el = document.getElementById('uploadStatusMsg');
   if (!el) return;
+  const dashboard=document.getElementById('dashboard');
+  if(dashboard && dashboard.style.display!=='none')dashboard.prepend(el);
   el.style.display = 'block';
   el.style.background = isError ? '#FAF0EE' : '#EFF5F5';
   el.style.border = isError ? '1px solid #E6C1BC' : '1px solid #C7DFDD';
@@ -913,22 +916,26 @@ function ensureXlsxLoaded() {
       if (idx >= urls.length) return reject(new Error('無法載入 Excel 解析套件（請確認手機網路連線，或改用 Safari / Chrome 開啟網頁，勿使用檔案預覽器）'));
       const s = document.createElement('script');
       s.src = urls[idx++];
-      s.onload = () => (typeof XLSX !== 'undefined') ? resolve() : tryNext();
-      s.onerror = () => tryNext();
+      let settled=false;
+      const next=()=>{if(settled)return;settled=true;clearTimeout(timer);tryNext();};
+      const timer=setTimeout(next,10000);
+      s.onload = () => {if(settled)return;settled=true;clearTimeout(timer);(typeof XLSX !== 'undefined') ? resolve() : tryNext();};
+      s.onerror = next;
       document.head.appendChild(s);
     }
     tryNext();
   });
 }
 
-function readFileBuffer(file) {
+async function readFileBuffer(file) {
   if (file.arrayBuffer) {
-    return file.arrayBuffer();
+    try { return await file.arrayBuffer(); } catch (_) { /* FileReader fallback */ }
   }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = evt => resolve(evt.target.result);
     reader.onerror = () => reject(new Error('手機瀏覽器讀取檔案失敗，請確認檔案已下載至本機而非僅在雲端預覽'));
+    reader.onabort = () => reject(new Error("檔案讀取已取消"));
     reader.readAsArrayBuffer(file);
   });
 }
@@ -937,7 +944,41 @@ function readFileBuffer(file) {
 let qcMapped=false, qcMapping={};
 let mcFiles=[], mcBusy=false;
 function mcPanel(){let el=document.getElementById('mcPanel');if(!el){el=document.createElement('div');el.id='mcPanel';el.className='card';document.getElementById('loadedFileName').parentElement.parentElement.after(el);}el.innerHTML='<h3>院區資料管理</h3>'+mcFiles.map((f,i)=>`<div style="margin:6px 0"><label><input type="checkbox" ${f.active?'checked':''} onchange="mcToggle(${i},this.checked)"> ${qcEsc(f.site)} ｜ ${qcEsc(f.name)} ｜ ${f.rows.length} 筆 ｜ ${f.mapped?'智慧辨識':'原始格式'}</label> <button class="btn btn-sm btn-reset" onclick="mcRemove(${i})">移除</button></div>`).join('')+'<button class="btn btn-sm btn-reset" onclick="mcAll()">全部院區</button> <button class="btn btn-sm btn-reset" onclick="document.getElementById(\'fileInput\').click()">追加檔案</button><p>目前分析：'+qcEsc([...new Set(mcFiles.filter(f=>f.active).map(f=>f.site))].join('、'))+'；比較基準為選取資料範圍。</p>';}
-function mcRefresh(){const active=mcFiles.filter(f=>f.active);rawRows=active.flatMap(f=>f.rows);qcMapped=active.some(f=>f.mapped);qcMapping={liveBirth:active.some(f=>!f.mapped||f.mapping.liveBirth)};mcPanel();document.getElementById('loadedFileName').textContent='已載入 '+active.length+' 個檔案';if(!rawRows.length){document.getElementById('dashboard').style.display='none';return;}autoSetDates();populateMultiSelectFilters();runAnalysis();}
+// V55.8: read-only import audit; does not alter analysis records.
+let qcAuditAcknowledged = new WeakSet();
+function qcAuditCollect(files){
+  const issues=[]; let excluded=0;
+  for(const f of files.filter(f=>f.active)) for(const r of f.rows){
+    const fet=getCol(r,'isFet');
+    if(r.__mcMapped && fet!==1) continue;
+    if(fet!==null && Number(fet)!==1 && String(fet).trim()!=='是') continue;
+    const count=getCol(r,'etCount'); if(parseEtCount(count)>0) continue;
+    excluded++;
+    const sac=getCol(r,'sac'),fhb=getCol(r,'fhb'),lb=getCol(r,'liveBirth');
+    const positive=v=>v!=null && String(v).trim()!=='' && Number.isFinite(Number(v)) && Number(v)>=1;
+    const signals=[['Sac',sac],['FHB',fhb],['活產',lb]].filter(x=>positive(x[1])).map(x=>x[0]);
+    if(!signals.length) continue;
+    const reason=(count==null||String(count).trim()===''?'植入顆數空白／未提供':parseEtCount(count)===0?'植入0顆':'植入顆數無效')+'，但 '+signals.join('／')+' ≥ 1';
+    const date=parseDate(getCol(r,'etDate'));
+    issues.push({file:f,row:r,values:[f.site,f.name,r.__mcSheet??'',r.__excelRow??'',date?fmtDate(date):String(getCol(r,'etDate')??''),getCol(r,'doctor')??'',count??'',sac??'',fhb??'',lb??'',reason,'已排除']});
+  }
+  return {issues,excluded};
+}
+const qcAuditHeaders=['院區','原始檔案','工作表','Excel列數','植入日期','主治醫師','植入顆數','Sac','FHB','活產數','異常原因','統計狀態'];
+function qcAuditRender(){
+  const host=document.getElementById('mcPanel'); if(!host)return;
+  const {issues,excluded}=qcAuditCollect(mcFiles); if(!excluded)return;
+  const pending=issues.filter(x=>!qcAuditAcknowledged.has(x.row)).length;
+  const el=document.createElement('section');el.id='qcAuditPanel';el.style.cssText='margin-top:14px;padding:12px;border:1px solid var(--border,#ccd5dc);border-radius:10px;';
+  el.innerHTML='<h3 style="margin:0 0 8px">資料品質稽核</h3><p>目前選取院區：植入顆數無效的 FET 候選紀錄 '+excluded+' 筆（含可能另有排除原因的紀錄）；其中臨床結果矛盾 '+issues.length+' 筆，未確認 '+pending+' 筆。均不納入臨床成效統計。</p>';
+  if(issues.length){
+    el.innerHTML+='<p role="alert" style="font-weight:600;color:#986126">請回原始 Excel 確認；確認不會解除統計排除。</p><details '+(pending?'open':'')+'><summary>查看異常資料清單</summary><div style="overflow:auto;max-height:360px"><table style="white-space:nowrap"><thead><tr>'+qcAuditHeaders.map(v=>'<th>'+qcEsc(v)+'</th>').join('')+'</tr></thead><tbody>'+issues.map(x=>'<tr>'+x.values.map(v=>'<td>'+qcEsc(v===''?'空白':v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-reset" onclick="qcAuditExport()">匯出異常資料清單</button><button class="btn btn-sm btn-reset" onclick="qcAuditConfirm()" '+(pending?'':'disabled')+'>確認已知悉，維持排除</button></div>';
+  }
+  host.appendChild(el);
+}
+function qcAuditConfirm(){for(const x of qcAuditCollect(mcFiles).issues)qcAuditAcknowledged.add(x.row);document.getElementById('qcAuditPanel')?.remove();qcAuditRender();}
+function qcAuditExport(){const rows=qcAuditCollect(mcFiles).issues.map(x=>x.values);if(!rows.length)return;const safe=v=>{let t=String(v??'');if(/^[\s]*[=+\-@]/.test(t)||/^[\t\r\n]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};const csv='\uFEFF'+[qcAuditHeaders,...rows].map(r=>r.map(safe).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='QC_異常資料清單.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function mcRefresh(){const active=mcFiles.filter(f=>f.active);rawRows=active.flatMap(f=>f.rows);qcMapped=active.some(f=>f.mapped);qcMapping={liveBirth:active.some(f=>!f.mapped||f.mapping.liveBirth)};mcPanel();qcAuditRender();document.getElementById('loadedFileName').textContent='已載入 '+active.length+' 個檔案';if(!rawRows.length){document.getElementById('dashboard').style.display='none';return;}autoSetDates();populateMultiSelectFilters();runAnalysis();}
 function mcToggle(i,v){mcFiles[i].active=v;mcRefresh();}function mcRemove(i){mcFiles.splice(i,1);mcRefresh();}function mcAll(){mcFiles.forEach(f=>f.active=true);mcRefresh();}
 const mcQueue=[]; async function mcLoad(files){mcQueue.push(...Array.from(files||[]));if(mcBusy)return;mcBusy=true;try{while(mcQueue.length)await loadExcelFile(mcQueue.shift());}finally{mcBusy=false;}}
 const qcLabels={etDate:'植入日期',isFet:'植入類型（FET=1／解凍）',doctor:'主治醫師',age:'年齡',thawStaff:'解凍人員',etStaff:'植入人員',biopsyStaff:'切片人員',freezeStaff:'冷凍人員',etCount:'植入顆數',sac:'Sac 數（臨床懷孕）',fhb:'FHB',liveBirth:'活產數',pgt:'PGT 詳細結果',grade:'胚胎等級',donor:'捐贈來源',biopsyFlag:'是否切片（0／1）'};
@@ -947,11 +988,21 @@ const keys=Object.keys(rows[0]).filter(k=>k!=='__excelRow');const norm=x=>String
 const legacy= ['etDate','isFet','sac','pgt','donor','liveBirth'].every(k=>COL_ALIASES[k].some(a=>keys.some(h=>norm(h)===norm(a))));if(legacy)return rows;
 const ty=['11','類型','PGS','embryo grade','ICSI/INS'].every(k=>keys.some(h=>norm(h)===norm(k))); const extra={etDate:['Unnamed: 0','__EMPTY_0','日期','ET Date',...(ty?['11']:[])],isFet:['類型','Transfer Type'],sac:['Sac數','Sac count'],biopsyFlag:['PGS(0=未切片,1=有切片)','是否切片',...(ty?['PGS']:[])],doctor:['Dr.'],etCount:['ET No.'],etStaff:['ET胚胎師'],biopsyStaff:['biopsy'],freezeStaff:ty?['ICSI/INS']:[],grade:['embryo grade'],pgt:ty?['embryo grade']:[]};
 const d=document.createElement('dialog');d.style.cssText='width:min(720px,92vw);max-height:85vh;overflow:auto;border:1px solid #ccc;border-radius:14px;padding:24px;background:white;color:#263747';
-d.innerHTML='<h2>智慧欄位辨識確認</h2><p>請確認欄位臨床意義。每列須代表一個植入週期。未提供的欄位不視為陰性。辨識後沿用原本六大分頁。已對映 Sac 欄位時，空白視為未懷孕；無效非空白數值不納入成效分析；缺少活產欄不計算活產及流產率。</p>'+Object.entries(qcLabels).map(([k,l])=>{const a=[...(COL_ALIASES[k]||[]),...(extra[k]||[])];const hit=keys.find(h=>a.some(x=>norm(x)===norm(h)));return '<label style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0">'+qcEsc(l)+'<select data-k="'+k+'"><option value="">未提供</option>'+keys.map(h=>'<option '+(h===hit?'selected':'')+' value="'+qcEsc(h)+'">'+qcEsc(h)+'</option>').join('')+'</select></label>'}).join('')+'<label><input type="checkbox" id="qcConfirm"> 我確認欄位意義及每列一個週期</label><p><button id="qcApply">確認並分析</button> <button id="qcCancel">取消</button></p>';document.body.append(d);d.showModal();
+d.innerHTML='<h2>智慧欄位辨識確認</h2><p>請確認欄位臨床意義。每列須代表一個植入週期。未提供的欄位不視為陰性。辨識後沿用原本六大分頁。捐贈姓名欄的「無」及去識別化後的「無**」視為自卵；未提供捐贈欄位仍為未知。已對映 Sac 欄位時，空白視為未懷孕；無效非空白數值不納入成效分析；缺少活產欄不計算活產及流產率。</p>'+Object.entries(qcLabels).map(([k,l])=>{const a=[...(COL_ALIASES[k]||[]),...(extra[k]||[])];const hit=keys.find(h=>a.some(x=>norm(x)===norm(h)));return '<label style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0">'+qcEsc(l)+'<select data-k="'+k+'"><option value="">未提供</option>'+keys.map(h=>'<option '+(h===hit?'selected':'')+' value="'+qcEsc(h)+'">'+qcEsc(h)+'</option>').join('')+'</select></label>'}).join('')+'<label><input type="checkbox" id="qcConfirm"> 我確認欄位意義及每列一個週期</label><p><button id="qcApply">確認並分析</button> <button id="qcCancel">取消</button></p>';document.body.append(d);qcShowImportDialog(d);
 return await new Promise((resolve,reject)=>{const cancel=()=>{d.remove();reject(new Error('已取消欄位確認'));};d.oncancel=e=>{e.preventDefault();cancel();};d.querySelector('#qcCancel').onclick=cancel;d.querySelector('#qcApply').onclick=()=>{if(!d.querySelector('#qcConfirm').checked)return alert('請先確認欄位意義');const m={};d.querySelectorAll('select').forEach(x=>m[x.dataset.k]=x.value);if(!m.etDate||!m.isFet||!m.sac)return alert('須確認植入日期、植入類型及 Sac 欄位');qcMapping=m;qcMapped=true;d.remove();resolve(rows.map(r=>{const o={...r,__qcOriginal:{...r}};for(const [k,h] of Object.entries(m)){if(!COL_ALIASES[k])continue;if(!h){o[COL_ALIASES[k][0]]=null;continue;}let v=r[h];if(k==='isFet'){const t=String(v??'').trim().toLowerCase();v=['1','是','fet','解凍','冷凍','解凍植入'].includes(t)?1:['0','否','fresh','新鮮','新鮮植入'].includes(t)?0:null;}o[COL_ALIASES[k][0]]=v;}o.__qcBiopsy=m.biopsyFlag?String(r[m.biopsyFlag]??'').trim().toUpperCase():null;if(ty&&o.__qcBiopsy==='V')o.__qcBiopsy='1';if(ty&&m.pgt&&m.pgt===m.grade){const t=String(r[m.pgt]??'');const hits=t.match(/\b(?:euploidy?\b#*|aneuploidy?\b|low\s*mosaic(?:ism)?|high\s*mosaic(?:ism)?|wild\s*type|carrier|no\s*signal)\b#*/gi)||[];o[COL_ALIASES.pgt[0]]=hits.join(',')||null;}return o;}));};});}
+function qcShowImportDialog(d){
+  if(typeof d.showModal==='function'){try{d.showModal();return;}catch(_){}}
+  d.setAttribute('open','');d.style.position='fixed';d.style.top='5vh';d.style.left='50%';d.style.transform='translateX(-50%)';d.style.zIndex='100000';d.style.boxShadow='0 0 0 100vmax rgba(0,0,0,.35)';
+}
+function qcAskSite(file){return new Promise(resolve=>{
+  const d=document.createElement('dialog');d.style.cssText='width: min(420px,90vw);max-height:85vh;overflow:auto;border:1px solid #ccc;border-radius:14px;padding:20px;background:white;color:#263747';
+  d.innerHTML='<h2>請輸入院區名稱</h2><p>'+qcEsc(file.name)+'</p><input aria-label="院區名稱" style="width:100%;font-size:16px;padding:8px"><p><button type="button" class="btn" data-ok>確認並繼續</button> <button type="button" class="btn btn-reset" data-cancel>取消</button></p><p data-msg role="alert"></p>';
+  const input=d.querySelector('input');input.value=file.name.replace(/\.[^.]+$/,'');
+  const finish=v=>{d.remove();resolve(v);};d.querySelector('[data-ok]').onclick=()=>{const v=input.value.trim();if(v)finish(v);else d.querySelector('[data-msg]').textContent='請輸入院區名稱';};d.querySelector('[data-cancel]').onclick=()=>finish(null);d.oncancel=e=>{e.preventDefault();finish(null);};document.body.appendChild(d);qcShowImportDialog(d);
+});}
 async function loadExcelFile(file) {
   if (!file) return;
-  showUploadStatus(`⏳ 正在載入「<strong>${file.name}</strong>」並解析資料，請稍候...`, false);
+  showUploadStatus(`⏳ 正在載入「<strong>${qcEsc(file.name)}</strong>」並解析資料，請稍候...`, false);
   try {
     await ensureXlsxLoaded();
     const buf = await readFileBuffer(file);
@@ -972,7 +1023,7 @@ async function loadExcelFile(file) {
     if (!chosenRows.length) {
       chosenRows = parseSheetWithSmartHeader(wb.Sheets[wb.SheetNames[0]]);
     }
-    const site=prompt('請輸入院區名稱：'+file.name,file.name.replace(/\.[^.]+$/,''));if(!site||!site.trim())return;
+    const site=await qcAskSite(file);if(!site){showUploadStatus('已取消匯入，可重新選擇檔案。',false);return;}
     const signature=Array.from(data).reduce((h,b)=>Math.imul(h^b,16777619)>>>0,2166136261)+':'+data.length;
     if(mcFiles.some(f=>f.signature===signature))throw new Error('此檔案已上傳，避免重複計算');
     chosenRows = await qcMapRows(chosenRows);
@@ -985,7 +1036,7 @@ async function loadExcelFile(file) {
   } catch (err) {
     if(mcFiles.length)mcRefresh();
     console.error(err);
-    showUploadStatus(`⚠️ <strong>無法產生報表：</strong>${err.message || err}<br><span style="font-size:12px;">若您是直接點開手機下載的 HTML 檔，iOS/Android 內建預覽器會封鎖程式執行；建議上傳至 GitHub Pages 後用 Safari 或 Chrome 開啟網址。</span>`, true);
+    showUploadStatus(`⚠️ <strong>無法產生報表：</strong>${qcEsc(err.message || err)}<br><span style="font-size:12px;">若您是直接點開手機下載的 HTML 檔，iOS/Android 內建預覽器會封鎖程式執行；建議上傳至 GitHub Pages 後用 Safari 或 Chrome 開啟網址。</span>`, true);
   }
 }
 
@@ -1011,7 +1062,9 @@ function toggleFilterBody() {
 }
 
 document.getElementById('fileInput').addEventListener('change', function(e) {
-  mcLoad(e.target.files);
+  const files=Array.from(e.target.files||[]);
+  e.target.value="";
+  if(files.length)mcLoad(files);
 });
 
 
@@ -1099,6 +1152,7 @@ function fmtDate(d) {
 function autoSetDates() {
   let minD = null, maxD = null, maxLbD = null;
   rawRows.forEach(r => {
+    if (!(parseEtCount(getCol(r,'etCount')) > 0)) return;
     const fetVal = getCol(r, 'isFet');
     if (r.__mcMapped && fetVal !== 1) return;
     if (fetVal !== null && Number(fetVal) !== 1 && String(fetVal).trim() !== '是') return;
@@ -1278,7 +1332,7 @@ function openRawModal(id, mode = 'all') {
       <td>${r.doctor}</td>
       <td>${isNaN(r.age) ? '—' : r.age}</td>
       <td>${r.isDonor===null?'未知':r.isDonor ? '捐/受贈' : '自卵'}</td>
-      <td>${r.etCount}</td>
+      <td>${r.etCount ?? '未知'}</td>
       <td>${gradeRaw}</td>
       <td>${pgtRaw}</td>
       <td>${sacRaw}</td>
@@ -1299,7 +1353,7 @@ function openRawModal(id, mode = 'all') {
     '主治醫師': r.doctor,
     '年齡': isNaN(r.age) ? '' : r.age,
     '捐受贈': r.isDonor===null?'未知':r.isDonor ? '捐贈/受贈' : '自卵',
-    '植入顆數': r.etCount,
+    '植入顆數': r.etCount ?? '',
     '植入等級': getCol(r.raw, 'grade') ?? '',
     'PGS_PGD': getCol(r.raw, 'pgt') ?? '',
     'sac': getCol(r.raw, 'sac') ?? '',
@@ -1390,6 +1444,7 @@ function populateMultiSelectFilters() {
     const fetVal = getCol(r, 'isFet');
     if (r.__mcMapped && fetVal !== 1) return;
     if (fetVal !== null && Number(fetVal) !== 1 && String(fetVal).trim() !== '是') return;
+    if (!(parseEtCount(getCol(r,'etCount')) > 0)) return;
     const docRaw = getCol(r, 'doctor');
     const doc = docRaw ? String(docRaw).trim() : '未知';
     docCount.set(doc, (docCount.get(doc) || 0) + 1);
@@ -1437,6 +1492,17 @@ function resetFilters() {
   runAnalysis();
 }
 
+// Only positive integer transfer counts are eligible for clinical analysis.
+function parseEtCount(v) {
+  if (typeof v !== 'number' && typeof v !== 'string') return null;
+  if (typeof v === 'string' && !/^\d+(?:\.0+)?$/.test(v.trim())) return null;
+  const n = Number(v);
+  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
+function meanEtCount(list) {
+  const valid = list.map(r=>r.etCount).filter(n=>Number.isSafeInteger(n)&&n>0);
+  return valid.length ? (valid.reduce((a,b)=>a+b,0)/valid.length).toFixed(2) : '—';
+}
 function matchesFilters(r) {
   const val = k => document.getElementById('f_' + k).value;
   const selected = k => getCheckedValues('f_' + k);
@@ -1487,7 +1553,8 @@ function runAnalysis() {
     if (fetVal !== null && Number(fetVal) !== 1 && String(fetVal).trim() !== '是') return;
     const d = parseDate(getCol(r, 'etDate'));
     if (!d) return;
-
+    const etCount = parseEtCount(getCol(r, 'etCount'));
+    if (!(etCount > 0)) return;
 
     const sacRaw=getCol(r,'sac');
     if(r.__mcMapped && (!r.__mcMapping.sac || (sacRaw!=null && String(sacRaw).trim()!=='' && (!Number.isInteger(Number(sacRaw)) || Number(sacRaw)<0)))) return;
@@ -1521,7 +1588,7 @@ function runAnalysis() {
     const grade = classifyGrade(getCol(r, 'grade'));
     const donorRaw = getCol(r, 'donor');
     const donorName = donorRaw ? String(donorRaw).trim() : '無';
-    const isDonor = r.__mcMapped && !r.__mcMapping.donor ? null : donorName !== '' && donorName !== '無';
+    const isDonor = r.__mcMapped && !r.__mcMapping.donor ? null : !['', '無', '無**'].includes(donorName.normalize('NFKC'));
     const ageVal = validAge(getCol(r, 'age'));
     const docRaw = getCol(r, 'doctor');
 
@@ -1539,7 +1606,7 @@ function runAnalysis() {
       etStaff: splitStaff(getCol(r, 'etStaff')),
       biopsyStaff: splitStaff(getCol(r, 'biopsyStaff')),
       freezeStaff: splitStaff(getCol(r, 'freezeStaff')),
-      etCount: Number(getCol(r, 'etCount')) || (r.__mcMapped ? 0 : 1),
+      etCount,
       sacPos, fhbKnown, fhbPos, lbPos, lbStatus, lbRawStr: lbStr, isTracked,
       biopsy, pgt, grade, isDonor
     };
@@ -1610,6 +1677,7 @@ function runAnalysis() {
 function getMasterStaffOrder() {
   const countMap = new Map();
   rawRows.forEach(r => {
+    if (!(parseEtCount(getCol(r,'etCount')) > 0)) return;
     ['thawStaff', 'etStaff', 'biopsyStaff', 'freezeStaff'].forEach(k => {
       const v = getCol(r, k);
       if (!v) return;
@@ -1630,6 +1698,7 @@ function getMasterDoctorOrder() {
     const fetVal = getCol(r, 'isFet');
     if (r.__mcMapped && fetVal !== 1) return;
     if (fetVal !== null && Number(fetVal) !== 1 && String(fetVal).trim() !== '是') return;
+    if (!(parseEtCount(getCol(r,'etCount')) > 0)) return;
     const v = getCol(r, 'doctor');
     const name = v ? String(v).trim() : '未知';
     counts.set(name, (counts.get(name) || 0) + 1);
@@ -1876,7 +1945,7 @@ function renderQualityTab(records) {
       const abN = list.filter(r => r.grade === 'AB/BA (良好)').length;
       const bbN = list.filter(r => r.grade === 'BB (中等)').length;
       const ccN = list.filter(r => r.grade === 'BC/CB/CC (較差)').length;
-      const avgEt = (list.reduce((s, r) => s + r.etCount, 0) / n).toFixed(2);
+      const avgEt = meanEtCount(list);
 
       const roleShortQ = role.title.split('（')[0];
       const biopsyTd = isBiopsyRole ? '' : `<td>${pct(pgtList.length, n)}</td>`;
@@ -1895,7 +1964,7 @@ function renderQualityTab(records) {
         <td>${pct(abN, n)}</td>
         <td>${pct(bbN, n)}</td>
         <td>${pct(ccN, n)} <span class="num-sub">(${drillCell(ccN, `${roleShortQ}【${name}】植入 C 級胚胎明細`, list.filter(r => r.grade === 'BC/CB/CC (較差)'))})</span></td>
-        <td>${avgEt} 顆</td>
+        <td>${avgEt==='—'?'—':avgEt+' 顆'}</td>
       </tr>`;
 
       const sObj = {
@@ -1910,7 +1979,7 @@ function renderQualityTab(records) {
         '植入HighMos及其他佔比': pct(hmN, pgtList.length),
         '植入AA級佔比': pct(aaN, n), '植入AB_BA佔比': pct(abN, n),
         '植入BB級佔比': pct(bbN, n), '植入C級佔比': pct(ccN, n),
-        '平均植入顆數': Number(avgEt)
+        '平均植入顆數': avgEt==='—'?null:Number(avgEt)
       });
       sheetRows.push(sObj);
     });
@@ -2015,7 +2084,7 @@ function renderDoctorTab(records, cutYm) {
     const pgtList = list.filter(r => r.biopsy);
     const eupN = pgtList.filter(r => r.pgt === 'Euploid').length;
     const aaN = list.filter(r => r.grade === 'AA (頂級)').length;
-    const avgEt = (list.reduce((s, r) => s + r.etCount, 0) / n).toFixed(2);
+    const avgEt = meanEtCount(list);
 
     const sigBadge = isTotal ? '—' : n < 10 ? `<span class="badge badge-na">樣本較少</span>` :
       (pSac < 0.05 ? `<span class="badge ${sac*(records.length-n)>(totSacAll-sac)*(n)?'badge-sig-high':'badge-sig'}">${sac*(records.length-n)>(totSacAll-sac)*(n)?'顯著高於':'顯著低於'}</span><span class="qc-sig-p">(p=${pSac.toFixed(3)})</span>` : `<span class="badge badge-ns">無顯著差異</span>`);
@@ -2033,7 +2102,7 @@ function renderDoctorTab(records, cutYm) {
       <td>${pct(pgtList.length, n)}</td>
       <td>${pct(eupN, pgtList.length)}</td><td>${pct(pgtList.filter(r=>r.pgt==='PGD／PGT-M').length,pgtList.length)}</td>
       <td>${pct(aaN, n)}</td>
-      <td>${avgEt} 顆</td>
+      <td>${avgEt==='—'?'—':avgEt+' 顆'}</td>
     </tr>`;
 
     sheetRows.push({
@@ -2044,7 +2113,7 @@ function renderDoctorTab(records, cutYm) {
       [`追蹤中空白筆數(≤${cutYm})`]: trkPendingList.length,
       '病患平均年齡': (avgAge === "—" ? null : Number(avgAge)), '受贈卵比例': pct(donorN, n),
       'PGT切片比例': pct(pgtList.length, n), '植入Euploid佔比': pct(eupN, pgtList.length),
-      '植入PGD／PGT-M佔比': pct(pgtList.filter(r=>r.pgt==='PGD／PGT-M').length,pgtList.length), '植入AA級佔比': pct(aaN, n), '平均植入顆數': Number(avgEt)
+      '植入PGD／PGT-M佔比': pct(pgtList.filter(r=>r.pgt==='PGD／PGT-M').length,pgtList.length), '植入AA級佔比': pct(aaN, n), '平均植入顆數': avgEt==='—'?null:Number(avgEt)
     });
   });
 
@@ -2715,7 +2784,7 @@ function exportExcel() {
 // v32: independent date-only quality review; original five tabs untouched.
 let qc6count='all';
 const qc6countLabels={all:'全部顆數',1:'單顆 SET',2:'雙顆 DET',3:'三顆以上'};
-function qc6number(r){let n=Number(getCol(r.raw,'etCount'));return Number.isInteger(n)&&n>0?n:0;}
+function qc6number(r){return r.etCount ?? 0;}
 function qc6match(r){let n=qc6number(r);return qc6count==='all'||(qc6count==='3'?n>=3:n===Number(qc6count));}
 function qc6change(v){qc6count=v;renderQC6(qc6state.source);}
 let qc6state={items:[],selected:0,source:[]};
@@ -2723,7 +2792,7 @@ const qc6roles=[['freezeStaff','冷凍'],['thawStaff','解凍'],['etStaff','植�
 const qc6esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function qc6age(r){return validAge(getCol(r.raw,'age'));}
 function qc6pgt(r){return r.pgt==='無切片'?'未切片':r.pgt==='Low Mosaicism'?'Low Mosaic':r.pgt;}
-function qc6set(r){return Number(getCol(r.raw,'etCount'))===1;}
+function qc6set(r){return r.etCount===1;}
 function qc6good(r){return /^(AA|AB\/BA|BB) /.test(r.grade);}
 function qc6groups(role){let out=[{section:"整體 KPI",label:"全部有效週期（不分層）",core:true,ref:"—",pred:()=>true}];for(const donor of [false,true]){for(const p of ['未切片','Euploid']){if(role==='biopsyStaff'&&p==='未切片')continue;let add=(label,f,core=false,ref='—')=>out.push({section:(donor?'捐受贈':'自卵')+'｜'+p,label,core,ref,pred:r=>r.isDonor===donor&&qc6pgt(r)===p&&f(r)});add('全部',()=>true,p==='Euploid',p==='Euploid'?'45%／60% [1]':'—');add('BB以上',qc6good,p==='Euploid');if(!donor){add('小於35歲',r=>qc6age(r)<35,false,p==='未切片'?'30%／40% [1]':'—');add('小於35歲＋BB以上',r=>qc6age(r)<35&&qc6good(r),p==='未切片');add('35–39歲',r=>qc6age(r)>=35&&qc6age(r)<40,false,p==='未切片'?'20%／30% [1]':'—');add('40歲以上',r=>qc6age(r)>=40,false,p==='未切片'?'10%／20% [1]':'—');}else if(p==='未切片'){out[out.length-1].core=true;}add('C級',r=>r.grade==='BC/CB/CC (較差)');}}
 return out;}
@@ -2742,12 +2811,13 @@ exportSheets['個人QC分層報告']=items.flatMap(i=>i.rows.map(r=>({'年度':q
 function qc6select(i){qc6state.selected=Number(i);qc6draw();}
 function qc6plot(rows){let valid=rows.filter(r=>r.z!==null);if(!valid.length)return '<p>無足夠資料繪製 SD 偏差圖。</p>';return `<div class="qc6plot"><div class="qc6plotlegend" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 12px;font-size:12px;line-height:1.6;break-inside:avoid"><span style="display:inline-flex;align-items:center;gap:5px"><span style="display:inline-block;width:13px;height:13px;border:1px solid #d8ceca;border-radius:2px;background:#f4d5d8;print-color-adjust:exact;-webkit-print-color-adjust:exact"></span>優先回顧（≤ −3）</span><span style="display:inline-flex;align-items:center;gap:5px"><span style="display:inline-block;width:13px;height:13px;border:1px solid #d8ceca;border-radius:2px;background:#f9e5b9;print-color-adjust:exact;-webkit-print-color-adjust:exact"></span>品質警示（−3 至 −2，不含 −3）</span><span style="display:inline-flex;align-items:center;gap:5px"><span style="display:inline-block;width:13px;height:13px;border:1px solid #d8ceca;border-radius:2px;background:#f3efec;print-color-adjust:exact;-webkit-print-color-adjust:exact"></span>低於基準，未達警示</span><span style="display:inline-flex;align-items:center;gap:5px"><span style="display:inline-block;width:13px;height:13px;border:1px solid #d8ceca;border-radius:2px;background:#e5eee9;print-color-adjust:exact;-webkit-print-color-adjust:exact"></span>無低值偏差</span></div>${valid.map(r=>`<div class="qc6plotrow"><span>${r.section}｜${r.label}</span><div class="qc6track"><i style="left:${100*(Math.max(-5,Math.min(5,r.z))+5)/10}%" class="${r.status==='優先回顧'?'action':r.status==='品質警示'?'warn':'ok'}"></i></div><b>${qc6fmt(r.z)}</b></div>`).join('')}<p>橫軸為 −5 至 +5 SD（含精確法等效 SD），分界為 −3、−2、0。米白色表示低於院內比較基準但未達警示，綠色表示無低值偏差；兩者均未觸發低值警示，不代表品質已達標。圓點顏色代表品質判讀結果。超界點截於圖端，右側保留實際值。</p></div>`;}
 let qc6showUnavailable=false;
-function qc6draw(){let {items,selected,source}=qc6state;let root=document.getElementById('tab-personal');let i=items[selected];let visibleRows=i?i.rows.filter(r=>qc6showUnavailable||r.n>0):[];let hidden=i?i.rows.filter(r=>r.z===null).length:0;let count=items.filter(x=>x.status==='優先回顧').length;root.innerHTML=`<div class="card"><h2>個人品質管理報告</h2>${qcControls(6,source,qc6year,qc6metric)}${qc6metric==='LBR'?`<p>${qcFollow(qcPeriod(source,qc6year).filter(qc6match))}</p>`:''}<p>僅沿用上方植入日期及活產截止日；其他全域篩選不影響本頁。共 ${items.length} 個職務／人員組合，${count} 個優先回顧。</p><p>院內比較＝同期同職務其他有署名週期（排除該人員所有個案）。自卵及捐受贈分開；全部顆數含顆數未確認。</p><div class="qc6controls"><label>植入顆數 <select onchange="qc6change(this.value)">${Object.entries(qc6countLabels).sort(([a],[b])=>a==='all'?-1:b==='all'?1:Number(a)-Number(b)).map(([v,l])=>`<option value="${v}" ${v===qc6count?'selected':''}>${l}</option>`).join('')}</select></label><label><input type="checkbox" ${qc6showUnavailable?'checked':''} onchange="qc6showUnavailable=this.checked;qc6draw()"> 顯示不適用項目</label></div><p>— 表示無該職務；可點擊已有報告的欄位查看。隱藏不影響統計或匯出。</p><div class="table-wrap"><table><thead><tr><th>人員</th>${qc6roles.map(r=>`<th>${r[1]}</th>`).join('')}</tr></thead><tbody>${[...new Set(items.map(i=>i.name))].map(n=>`<tr><td>${qc6esc(n)}</td>${qc6roles.map(([k])=>{let j=items.findIndex(i=>i.name===n&&i.key===k);return `<td>${j<0?'—':`<button class="btn btn-sm btn-reset" onclick="qc6select(${j});document.getElementById('qc6detail').scrollIntoView()" >${qc6badge(items[j].status)}</button>`}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div></div>`;if(i)root.innerHTML+=qc6detailMarkup(i,visibleRows,hidden);root.innerHTML+=qcDefinitions(6);}
+function qc6draw(){let {items,selected,source}=qc6state;let root=document.getElementById('tab-personal');let i=items[selected];let visibleRows=i?i.rows.filter(r=>qc6showUnavailable||r.n>0):[];let hidden=i?i.rows.filter(r=>r.z===null).length:0;let count=items.filter(x=>x.status==='優先回顧').length;root.innerHTML=`<div class="card"><h2>個人品質管理報告</h2>${qcControls(6,source,qc6year,qc6metric)}${qc6metric==='LBR'?`<p>${qcFollow(qcPeriod(source,qc6year).filter(qc6match))}</p>`:''}<p>僅沿用上方植入日期及活產截止日；其他全域篩選不影響本頁。共 ${items.length} 個職務／人員組合，${count} 個優先回顧。</p><p>院內比較＝同期同職務其他有署名週期（排除該人員所有個案）。自卵及捐受贈分開；卵子來源未知不納入兩者分層；全部顆數僅含有效植入顆數。</p><div class="qc6controls"><label>植入顆數 <select onchange="qc6change(this.value)">${Object.entries(qc6countLabels).sort(([a],[b])=>a==='all'?-1:b==='all'?1:Number(a)-Number(b)).map(([v,l])=>`<option value="${v}" ${v===qc6count?'selected':''}>${l}</option>`).join('')}</select></label><label><input type="checkbox" ${qc6showUnavailable?'checked':''} onchange="qc6showUnavailable=this.checked;qc6draw()"> 顯示不適用項目</label></div><p>— 表示無該職務；可點擊已有報告的欄位查看。隱藏不影響統計或匯出。</p><div class="table-wrap"><table><thead><tr><th>人員</th>${qc6roles.map(r=>`<th>${r[1]}</th>`).join('')}</tr></thead><tbody>${[...new Set(items.map(i=>i.name))].map(n=>`<tr><td>${qc6esc(n)}</td>${qc6roles.map(([k])=>{let j=items.findIndex(i=>i.name===n&&i.key===k);return `<td>${j<0?'—':`<button class="btn btn-sm btn-reset" onclick="qc6select(${j});document.getElementById('qc6detail').scrollIntoView()" >${qc6badge(items[j].status)}</button>`}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div></div>`;if(i)root.innerHTML+=qc6detailMarkup(i,visibleRows,hidden);root.innerHTML+=qcDefinitions(6);}
+function qc6naDetails(i){const unknown=r=>r.isDonor!==true&&r.isDonor!==false;const a=i.a.filter(unknown).length,b=i.b.filter(unknown).length;const missing=i.rows.filter(r=>!r.n);const sourceMissing=r=>r.section!=='整體 KPI'&&i.a.length>0&&a===i.a.length;const u=missing.filter(sourceMissing),other=missing.filter(r=>!sourceMissing(r));const labels=rows=>rows.map(r=>qc6esc(r.section+'｜'+r.label)).join('；');return (a||b?`<p>卵子來源未知：個人 ${a}/${i.a.length} 週期；院內 ${b}/${i.b.length} 週期。未知來源僅納入符合條件的整體 KPI，不納入自卵或捐受贈分層。</p>`:'')+(u.length?`<h3>不適用項目明細（卵子來源未知，無法分層）</h3><p>${labels(u)}</p>`:'')+(other.length?`<h3>不適用項目明細（無符合條件的有效個案）</h3><p>${labels(other)}</p>`:'');}
 function qc6detailMarkup(i,visibleRows,hidden,printing=false){const drillCell=printing?(label)=>qc6esc(label):window.drillCell;
 let cell=(a,x,title)=>drillCell(`${pct(x,a.length)} (${x}/${a.length})`,title,a);let table=(rows)=>`<div class="table-wrap"><table class="qc6-strata"><colgroup><col style="width:13%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:6%"><col style="width:6%"><col style="width:8%"><col style="width:12%"><col style="width:11%"><col style="width:8%"></colgroup><thead><tr><th>族群</th><th>個人 ${qc6metric}</th><th>個人 95% CI</th><th>院內 ${qc6metric}</th><th>院內 95% CI</th><th>差距 pp</th><th>SD偏差</th><th>−2SD / −3SD</th><th>判讀</th><th>備註／方法</th><th>國際／外部共識參考</th></tr></thead><tbody>${rows.map(r=>`<tr ${printing?`class="pdf-detail ${qcPdfStatus(r.status)}"`:""}><td>${r.core?'★ ':''}${r.label}</td><td>${cell(r.a,r.x,i.name+' '+r.section+' '+r.label)}</td><td>${qc6ci(r.x,r.n)}</td><td>${cell(r.b,r.y,'院內 '+r.section+' '+r.label)}</td><td>${qc6ci(r.y,r.m)}</td><td>${r.d===null?'—':r.d.toFixed(1)}</td><td>${qc6fmt(r.z)}</td><td>${qc6fmt(r.l2)} / ${qc6fmt(r.l3)}</td><td>${qc6badge(r.status)}</td><td>${r.note}<br>${r.method}</td><td>${r.ref}</td></tr>`).join('')}</tbody></table></div>`;
 let mix=[['未切片',r=>qc6pgt(r)==='未切片'],['Euploid',r=>qc6pgt(r)==='Euploid'],['Low Mosaic',r=>qc6pgt(r)==='Low Mosaic'],['High Mosaic/其他',r=>qc6pgt(r)==='High Mosaic/其他'],['BB以上',qc6good],['C級',r=>r.grade==='BC/CB/CC (較差)'],['捐受贈',r=>r.isDonor],['自卵小於35歲',r=>r.isDonor===false&&qc6age(r)<35],['Sac空白',r=>String(getCol(r.raw,'sac')??'').trim()==='']];let flagged=i.rows.filter(r=>['優先回顧','品質警示'].includes(r.status));let suggestions={freezeStaff:'平衡液、玻璃化液暴露及載具液量',thawStaff:'解凍存活、再擴張及溫度時間紀錄',etStaff:'Loading、導管殘留及培養箱外暴露時間',biopsyStaff:'TE細胞數、雷射、切片至冷凍時間',doctor:'內膜、黃體素、植入難易度及導管紀錄'};
-return `<div class="card" id="qc6detail"><h2>${qc6esc(i.name)}｜${i.role}</h2><div class="qc6controls">${printing?'':`<label>快速切換人員／職務 <select onchange="qc6select(this.value)">${qc6state.items.map((x,j)=>`<option value="${j}" ${j===qc6state.selected?'selected':''}>${qc6esc(x.name)}｜${qc6esc(x.role)}</option>`).join('')}</select></label>`} <button class="btn btn-sm btn-primary" onclick="window.print()">列印／PDF</button></div><p>年度：${qc6year==='all'?'全部':qc6year}；分析顆數：${qc6countLabels[qc6count]}。整體 ${qc6metric}（納入品質警示）：個人 ${cell(i.a,i.a.filter(r=>qcPositive(r,qc6metric)).length,i.name)}；院內 ${cell(i.b,i.b.filter(r=>qcPositive(r,qc6metric)).length,'院內')}</p>${qc6metric==='LBR'?`<p>個人 ${qcFollow(i.fullA.filter(qc6match))}；院內 ${qcFollow(i.fullB.filter(qc6match))}</p>`:''}<p>綜合品質判讀：${qc6badge(i.status)}。</p><p>統計比較 ${i.validCount}／${i.rows.length-i.naCount} 項；成效追蹤 ${i.unavailableCount} 項；不適用 ${i.naCount} 項。</p>${[...new Set(visibleRows.map(r=>r.section))].map(s=>`<h3>${s}</h3>${table(visibleRows.filter(r=>r.section===s))}`).join('')}${visibleRows.length?'':'<p>本報告無有效個案。</p>'}${i.naCount?`<h3>不適用項目明細（無有效個案）</h3><p>${i.rows.filter(r=>!r.n).map(r=>qc6esc(r.section+'｜'+r.label)).join('；')}</p>`:''}<h3>標準差品質監測圖</h3>${qc6plot(i.rows)}<h3>個案組成比較</h3><div class="table-wrap"><table><tr><th>項目</th><th>個人比例</th><th>院內比例</th><th>個人 ${qc6metric}</th><th>院內 ${qc6metric}</th></tr>${mix.map(([n,f])=>{let a=i.a.filter(f),b=i.b.filter(f);return `<tr><td>${n}</td><td>${pct(a.length,i.a.length)}</td><td>${pct(b.length,i.b.length)}</td><td>${cell(a,a.filter(r=>qcPositive(r,qc6metric)).length,n)}</td><td>${cell(b,b.filter(r=>qcPositive(r,qc6metric)).length,n+' 院內')}</td></tr>`}).join('')}</table></div>${i.key==='doctor'?qc6doctor(i,drillCell):''}<h3>自動分析與管理建議</h3><div class="report-section">${flagged.length?flagged.map(r=>`<p>${r.section} ${r.label}：低於院內 ${Math.abs(r.d).toFixed(1)} pp；${qc6badge(r.status)}（${r.method} ${qc6fmt(r.z)}；${r.note}）。${drillCell(qc6metric==='LBR'?'查看未活產個案':'查看未懷孕個案',i.name+' '+r.label,r.a.filter(x=>!qcPositive(x,qc6metric)),r.a,qc6metric==='LBR'?'all':'neg')}</p>`).join('')+`<p>建議回顧 ${suggestions[i.key]}，若為全部顆數，建議以相同植入顆數複驗；不能由相關性推定責任。</p>`:'<p>若有可判讀整體或分層項目，其結果未觸發 SD 警示；請另查樣本備註及未判讀項目；不代表已證明操作正常。</p>'}</div><h3>活產與流產（描述性）</h3>${qc6outcomes(i,drillCell)}<div class="qc-definitions qc-literature"><h3>文獻及適用限制</h3><p>[1] Vaiarelli et al. Italian SIFES-MR & SIERR Consensus (2023), <a href="https://doi.org/10.1007/s10815-023-02792-1" target="_blank" rel="noopener noreferrer">DOI 原文</a>。基本能力／最佳實務目標。義大利國家級共識：首次植入（鮮胚或凍胚），胎心或明確臨床妊娠證據；CPR 模式為 sac≥1／FET週期；LBR 模式不套用此參考值，且顆數可變，因此只作外部參考，不觸發警示。捐受贈的 Euploid 參考亦非專屬標準。— 表示無相符細分族群參考值。</p><p>★ 核心指標：總覽依整體 KPI 與所有分層族群最嚴重警示呈現；詳細表預設顯示所有有效個案族群，不適用族群另列明細，可勾選展開；所有族群仍納入計算及匯出。採比例管制概念，院內基準 p＝其他同職務同條件所選成效率；SD＝√[p(1−p)(1/n＋1/m)]，納入院內估計不確定性；Z＝(個人率−p)/SD。Z≤−3 優先回顧，−3&lt;Z≤−2 品質警示。不設最低例數；個人及院內樣本少於30例僅加註。各組預期陽性及陰性至少5例且基準非0或100%時採比例SD；否則使用 Fisher 條件精確單尾機率，低值 p≤0.022750132 或 p≤0.001349898 分別對應 −2SD 或 −3SD。精確法低值以常態分位數表示等效SD（非實測SD）；非低值以0表示無低值偏差，不提供固定SD界線。無有效個案列不適用；無同期對照列成效追蹤（無比較基準），不觸發統計警示；兩組均全陽性／全陰性採精確法 p=1，不能證明等效。此為院內探索性管理規則，非生殖醫學共識，亦非固定基準的傳統時間序列 p-chart。多重分層及重複病人可能增加誤警示。參考：<a href="https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc332.htm" target="_blank" rel="noopener noreferrer">NIST 比例管制圖</a>。</p><p>資料限制：沿用原始 sac、活產及人員欄位定義。PGT 空白、NA、N/A、NaN 均為無切片；Wild type、Carrier 獨立為 PGD／PGT-M。同一週期至少一顆 Euploid 即歸入 Euploid（不代表全部胚胎皆為 Euploid）；無 Euploid 時，至少一顆 Low Mosaic 即歸入 Low Mosaicism；其餘若有切片結果均為 Wild type 或 Carrier（可混合無切片），則歸入 PGD／PGT-M；剩餘結果列為 High Mosaic/其他。年齡為原療程開始年齡，不一定等於取卵年齡；捐受贈不做年齡分層。切片／冷凍人員原欄位可能為 D5 觀察／確認人員，需核實。Sac 空白沿用原統計視為陰性；應先確認追蹤完整性。</p></div></div>`;}
-function qc6distribution(i){return [['單顆 SET',n=>n===1],['雙顆 DET',n=>n===2],['三顆以上',n=>n>=3],['顆數未確認',n=>n===0]].map(([label,f])=>{let a=i.fullA.filter(r=>f(qc6number(r))),b=i.fullB.filter(r=>f(qc6number(r)));return {label,a,b,d:i.fullA.length&&i.fullB.length?100*(a.length/i.fullA.length-b.length/i.fullB.length):null};});}
+return `<div class="card" id="qc6detail"><h2>${qc6esc(i.name)}｜${i.role}</h2><div class="qc6controls">${printing?'':`<label>快速切換人員／職務 <select onchange="qc6select(this.value)">${qc6state.items.map((x,j)=>`<option value="${j}" ${j===qc6state.selected?'selected':''}>${qc6esc(x.name)}｜${qc6esc(x.role)}</option>`).join('')}</select></label>`} <button class="btn btn-sm btn-primary" onclick="window.print()">列印／PDF</button></div><p>年度：${qc6year==='all'?'全部':qc6year}；分析顆數：${qc6countLabels[qc6count]}。整體 ${qc6metric}（納入品質警示）：個人 ${cell(i.a,i.a.filter(r=>qcPositive(r,qc6metric)).length,i.name)}；院內 ${cell(i.b,i.b.filter(r=>qcPositive(r,qc6metric)).length,'院內')}</p>${qc6metric==='LBR'?`<p>個人 ${qcFollow(i.fullA.filter(qc6match))}；院內 ${qcFollow(i.fullB.filter(qc6match))}</p>`:''}<p>綜合品質判讀：${qc6badge(i.status)}。</p><p>統計比較 ${i.validCount}／${i.rows.length-i.naCount} 項；成效追蹤 ${i.unavailableCount} 項；不適用 ${i.naCount} 項。</p>${[...new Set(visibleRows.map(r=>r.section))].map(s=>`<h3>${s}</h3>${table(visibleRows.filter(r=>r.section===s))}`).join('')}${visibleRows.length?'':'<p>本報告無有效個案。</p>'}${qc6naDetails(i)}<h3>標準差品質監測圖</h3>${qc6plot(i.rows)}<h3>個案組成比較</h3><div class="table-wrap"><table><tr><th>項目</th><th>個人比例</th><th>院內比例</th><th>個人 ${qc6metric}</th><th>院內 ${qc6metric}</th></tr>${mix.map(([n,f])=>{let a=i.a.filter(f),b=i.b.filter(f);return `<tr><td>${n}</td><td>${pct(a.length,i.a.length)}</td><td>${pct(b.length,i.b.length)}</td><td>${cell(a,a.filter(r=>qcPositive(r,qc6metric)).length,n)}</td><td>${cell(b,b.filter(r=>qcPositive(r,qc6metric)).length,n+' 院內')}</td></tr>`}).join('')}</table></div>${i.key==='doctor'?qc6doctor(i,drillCell):''}<h3>自動分析與管理建議</h3><div class="report-section">${flagged.length?flagged.map(r=>`<p>${r.section} ${r.label}：低於院內 ${Math.abs(r.d).toFixed(1)} pp；${qc6badge(r.status)}（${r.method} ${qc6fmt(r.z)}；${r.note}）。${drillCell(qc6metric==='LBR'?'查看未活產個案':'查看未懷孕個案',i.name+' '+r.label,r.a.filter(x=>!qcPositive(x,qc6metric)),r.a,qc6metric==='LBR'?'all':'neg')}</p>`).join('')+`<p>建議回顧 ${suggestions[i.key]}，若為全部顆數，建議以相同植入顆數複驗；不能由相關性推定責任。</p>`:'<p>若有可判讀整體或分層項目，其結果未觸發 SD 警示；請另查樣本備註及未判讀項目；不代表已證明操作正常。</p>'}</div><h3>活產與流產（描述性）</h3>${qc6outcomes(i,drillCell)}<div class="qc-definitions qc-literature"><h3>文獻及適用限制</h3><p>[1] Vaiarelli et al. Italian SIFES-MR & SIERR Consensus (2023), <a href="https://doi.org/10.1007/s10815-023-02792-1" target="_blank" rel="noopener noreferrer">DOI 原文</a>。基本能力／最佳實務目標。義大利國家級共識：首次植入（鮮胚或凍胚），胎心或明確臨床妊娠證據；CPR 模式為 sac≥1／FET週期；LBR 模式不套用此參考值，且顆數可變，因此只作外部參考，不觸發警示。捐受贈的 Euploid 參考亦非專屬標準。— 表示無相符細分族群參考值。</p><p>★ 核心指標：總覽依整體 KPI 與所有分層族群最嚴重警示呈現；詳細表預設顯示所有有效個案族群，不適用族群另列明細，可勾選展開；所有族群仍納入計算及匯出。採比例管制概念，院內基準 p＝其他同職務同條件所選成效率；SD＝√[p(1−p)(1/n＋1/m)]，納入院內估計不確定性；Z＝(個人率−p)/SD。Z≤−3 優先回顧，−3&lt;Z≤−2 品質警示。不設最低例數；個人及院內樣本少於30例僅加註。各組預期陽性及陰性至少5例且基準非0或100%時採比例SD；否則使用 Fisher 條件精確單尾機率，低值 p≤0.022750132 或 p≤0.001349898 分別對應 −2SD 或 −3SD。精確法低值以常態分位數表示等效SD（非實測SD）；非低值以0表示無低值偏差，不提供固定SD界線。無有效個案列不適用；無同期對照列成效追蹤（無比較基準），不觸發統計警示；兩組均全陽性／全陰性採精確法 p=1，不能證明等效。此為院內探索性管理規則，非生殖醫學共識，亦非固定基準的傳統時間序列 p-chart。多重分層及重複病人可能增加誤警示。參考：<a href="https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc332.htm" target="_blank" rel="noopener noreferrer">NIST 比例管制圖</a>。</p><p>資料限制：沿用原始 sac、活產及人員欄位定義。PGT 空白、NA、N/A、NaN 均為無切片；Wild type、Carrier 獨立為 PGD／PGT-M。同一週期至少一顆 Euploid 即歸入 Euploid（不代表全部胚胎皆為 Euploid）；無 Euploid 時，至少一顆 Low Mosaic 即歸入 Low Mosaicism；其餘若有切片結果均為 Wild type 或 Carrier（可混合無切片），則歸入 PGD／PGT-M；剩餘結果列為 High Mosaic/其他。年齡為原療程開始年齡，不一定等於取卵年齡；捐受贈不做年齡分層。切片／冷凍人員原欄位可能為 D5 觀察／確認人員，需核實。Sac 空白沿用原統計視為陰性；應先確認追蹤完整性。</p></div></div>`;}
+function qc6distribution(i){return [['單顆 SET',n=>n===1],['雙顆 DET',n=>n===2],['三顆以上',n=>n>=3]].map(([label,f])=>{let a=i.fullA.filter(r=>f(qc6number(r))),b=i.fullB.filter(r=>f(qc6number(r)));return {label,a,b,d:i.fullA.length&&i.fullB.length?100*(a.length/i.fullA.length-b.length/i.fullB.length):null};});}
 function qc6doctor(i,drillCell=window.drillCell){let rows=qc6distribution(i),diff=rows.filter(r=>r.d!==null&&Math.abs(r.d)>=10);return `<h3>醫師植入顆數組成比較</h3><p>固定同期全部顆數，不受本頁顆數篩選影響；差距為個人減院內。</p><div class="table-wrap"><table><tr><th>顆數</th><th>個人</th><th>院內</th><th>差距 pp</th></tr>${rows.map(r=>`<tr><td>${r.label}</td><td>${drillCell(pct(r.a.length,i.fullA.length)+' ('+r.a.length+'/'+i.fullA.length+')',r.label,r.a)}</td><td>${drillCell(pct(r.b.length,i.fullB.length)+' ('+r.b.length+'/'+i.fullB.length+')','院內 '+r.label,r.b)}</td><td>${r.d===null?'—':r.d.toFixed(1)}</td></tr>`).join('')}</table></div><p>${!i.fullA.length||!i.fullB.length?'無足夠對照資料。':diff.length?diff.map(r=>r.label+'比例差距 '+r.d.toFixed(1)+' pp').join('；')+'。建議核對顆數紀錄及相同顆數、年齡、等級與 PGT 的成效。':'未達 10 pp 描述性差距門檻。'} 顆數組成不是操作品質警示；10 pp 為管理觀察門檻，非共識標準。</p>`;}
 function qc6cross(i,r,cell){let groups=[];for(const [key,label] of [...qc6roles,['month','月份']]){if(key===i.key)continue;let map=new Map();for(const x of r.a){let names=key==='month'?[x.etDateStr.slice(0,7)]:Array.isArray(x[key])?x[key]:[x[key]];for(const n of new Set(names.filter(Boolean))){if(!map.has(n))map.set(n,[]);map.get(n).push(x);}}for(const [n,a] of map)groups.push([label,n,a]);}return `<details><summary>${r.section} ${r.label}｜合作人員與月份交叉回顧</summary><div class="table-wrap"><table><tr><th>分類</th><th>人員／月份</th><th>CPR（懷孕／總數）</th></tr>${groups.map(([k,n,a])=>`<tr><td>${k}</td><td>${qc6esc(n)}</td><td>${cell(a,a.filter(x=>x.sacPos).length,n)}</td></tr>`).join('')}</table></div><p>共同操作週期可能重複歸屬；此表僅描述，非因果判定。</p></details>`;}
 function qc6outcomes(i,drillCell=window.drillCell){let metrics=a=>{let resolved=a.filter(r=>r.isTracked&&!(r.sacPos===1&&r.lbStatus==='PENDING')),lb=resolved.filter(r=>r.lbStatus==='LIVE_BIRTH'),loss=resolved.filter(r=>r.sacPos===1&&r.lbStatus==='CONFIRMED_LOSS'),preg=resolved.filter(r=>r.sacPos===1&&['LIVE_BIRTH','CONFIRMED_LOSS'].includes(r.lbStatus));return [drillCell(`${pct(lb.length,resolved.length)} (${lb.length}/${resolved.length})`,'活產',lb,a,'lb'),drillCell(`${pct(loss.length,preg.length)} (${loss.length}/${preg.length})`,'流產',loss,a,'loss')];};return `<div class="table-wrap"><table><tr><th>族群</th><th>個人活產</th><th>院內活產</th><th>個人流產</th><th>院內流產</th></tr>${i.rows.filter(r=>r.label==='全部').map(r=>{let a=metrics(i.fullA.filter(qc6match).filter(r.pred)),b=metrics(i.fullB.filter(qc6match).filter(r.pred));return `<tr><td>${r.section}</td><td>${a[0]}</td><td>${b[0]}</td><td>${a[1]}</td><td>${b[1]}</td></tr>`}).join('')}</table></div>`;}
