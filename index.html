@@ -561,6 +561,16 @@ tr:has(>td:first-child>strong:first-child) { background: #e5edf0; }
   td { white-space: normal; overflow-wrap: anywhere; }
   .field label, .card h2, .card h3 { white-space: normal; overflow-wrap: anywhere; }
   @media(max-width: 800px) { header { padding: 20px; } .container { padding: 0 12px 40px; } .control-row-top { grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); } }
+
+/* V55.12: chart-first role cards */
+.qc-role-detail { margin-top: 12px; }
+.qc-role-detail > summary { cursor:pointer; list-style:none; text-align:center; padding:12px; border:1px solid #d4dce0; border-radius:8px; font-weight:600; color:inherit; }
+.qc-role-detail > summary::-webkit-details-marker { display:none; }
+.qc-role-detail > summary::after { content:' ▾'; }
+.qc-role-detail[open] > summary::after { content:' ▴'; }
+.qc-role-detail .qc-close-label, .qc-role-detail[open] .qc-open-label { display:none; }
+.qc-role-detail[open] .qc-close-label { display:inline; }
+.qc-role-detail > .table-wrap { margin-top:12px; }
 </style>
 <style>#tab-personal .qc6badge{display:inline-block;padding:5px 9px;border-radius:6px;font-weight:700;white-space:normal;line-height:1.4}#tab-personal .ok{background:#DFECE5;color:#3E796B}#tab-personal .warn{background:#F9E5B9;color:#956016}#tab-personal .action{background:#F4D5D8;color:#AC3948}#tab-personal .neutral{background:#EAE5E2;color:#797573}#tab-personal .qc6plotrow{display:grid;grid-template-columns:minmax(120px,2fr) 3fr 55px;gap:12px;align-items:center;padding:6px 0;font-size:13px}#tab-personal .qc6track{height:18px;position:relative;background:linear-gradient(to right,#f4d5d8 0 20%,#f9e5b9 20% 30%,#f3efec 30% 50%,#e5eee9 50% 100%);border-radius:3px}#tab-personal .qc6track i{position:absolute;top:3px;width:12px;height:12px;border-radius:50%;transform:translateX(-50%);background:currentColor}#tab-personal th{white-space:normal;overflow-wrap:anywhere}</style><style>.qc-definitions{font-size:12px;line-height:1.55;color:#797573;margin:16px 0 0;padding:10px 12px;border-top:1px solid #ddd4cf}.qc-definitions h3{font-size:13px!important;color:#797573;margin:0 0 5px}.qc-definitions p{font-size:inherit!important;line-height:inherit;margin:4px 0}</style><style>#placeholder{max-width:960px;margin:32px auto;border-radius:16px;box-shadow:0 8px 28px #48545b0d}.qc53brand{display:grid;justify-items:center;gap:8px;margin-bottom:24px;color:var(--heading);font-size:24px;font-weight:700}.qc53brand small,.qc53brand span{font-size:11px;letter-spacing:.1em;color:var(--muted)}.qc53format{max-width:760px;margin:0 auto 22px;color:var(--muted);font-size:13px}.qc53format summary{cursor:pointer}.qc53features{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:28px}.qc53features span{padding:9px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--heading)}.qc53dialog{width:min(540px,94vw);max-height:85vh;overflow:auto;border:1px solid var(--border);border-radius:12px;padding:22px;color:var(--text);background:var(--card)}.qc53dialog::backdrop{background:#48545b66}.qc53dialog input[type=search]{width:100%;padding:10px;border:1px solid var(--border);border-radius:6px}.qc53names{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;max-height:40vh;overflow:auto;margin:12px 0}.qc53names label{padding:8px;background:var(--bg);border-radius:5px}.qc53names label[hidden]{display:none}@media(max-width:600px){#placeholder{padding:32px 16px!important}.qc53brand{font-size:20px}}</style><style>
 /* v53.1: landing-only alignment; dashboard header retains original layout */
@@ -978,10 +988,11 @@ function qcAuditRender(){
 }
 function qcAuditConfirm(){for(const x of qcAuditCollect(mcFiles).issues)qcAuditAcknowledged.add(x.row);document.getElementById('qcAuditPanel')?.remove();qcAuditRender();}
 function qcAuditExport(){const rows=qcAuditCollect(mcFiles).issues.map(x=>x.values);if(!rows.length)return;const safe=v=>{let t=String(v??'');if(/^[\s]*[=+\-@]/.test(t)||/^[\t\r\n]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};const csv='\uFEFF'+[qcAuditHeaders,...rows].map(r=>r.map(safe).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='QC_異常資料清單.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function mcRefresh(){const active=mcFiles.filter(f=>f.active);rawRows=active.flatMap(f=>f.rows);qcMapped=active.some(f=>f.mapped);qcMapping={liveBirth:active.some(f=>!f.mapped||f.mapping.liveBirth)};mcPanel();qcAuditRender();document.getElementById('loadedFileName').textContent='已載入 '+active.length+' 個檔案';if(!rawRows.length){document.getElementById('dashboard').style.display='none';return;}autoSetDates();populateMultiSelectFilters();runAnalysis();}
+function qcStageAudit(){const host=document.getElementById('qcStageAudit');if(host)host.remove();const rows=rawRows.filter(r=>{const f=getCol(r,'isFet');return (Number(f)===1||String(f).trim()==='是'||(!r.__mcMapped&&f===null))&&parseDate(getCol(r,'etDate'))&&parseEtCount(getCol(r,'etCount'))>0;});const excluded=rows.filter(qcD3);const issues=rows.filter(r=>!qcD3(r)).map(r=>{const p=getCol(r,'pgt'),g=getCol(r,'grade'),why=[];if(r.__qcBiopsy==='1'&&!hasBiopsy(p))why.push('已切片但結果未知');if(r.__qcBiopsy==='0'&&hasBiopsy(p))why.push('未切片但有PGT結果');if(['其他','未知'].includes(classifyGrade(g)))why.push('等級未知');return {r,why};}).filter(x=>x.why.length);const el=document.createElement('section');el.id='qcStageAudit';el.style.cssText='padding:12px;margin:12px 0;border:1px solid #ccd5dc;border-radius:10px';el.innerHTML='<details><summary>胚胎階段與辨識稽核：D3 排除 '+excluded.length+' 筆；待確認 '+issues.length+' 筆（全部啟用檔案）</summary><div style="overflow:auto;max-height:360px"><table><thead><tr><th>院區／檔案</th><th>Excel列</th><th>原始等級</th><th>原因</th></tr></thead><tbody>'+[...excluded.map(r=>({r,why:['D3／卵裂期排除']})),...issues].map(({r,why})=>'<tr>'+[r.__mcSite+'／'+r.__mcFile,r.__excelRow,getCol(r,'grade'),why.join('；')].map(v=>'<td>'+qcEsc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>';const target=document.getElementById('loadedFileName');if(target)target.parentElement.appendChild(el);}
+function mcRefresh(){const active=mcFiles.filter(f=>f.active);rawRows=active.flatMap(f=>f.rows);qcMapped=active.some(f=>f.mapped);qcMapping={liveBirth:active.some(f=>!f.mapped||f.mapping.liveBirth)};mcPanel();qcAuditRender();qcStageAudit();document.getElementById('loadedFileName').textContent='已載入 '+active.length+' 個檔案';if(!rawRows.length){document.getElementById('dashboard').style.display='none';return;}autoSetDates();populateMultiSelectFilters();runAnalysis();}
 function mcToggle(i,v){mcFiles[i].active=v;mcRefresh();}function mcRemove(i){mcFiles.splice(i,1);mcRefresh();}function mcAll(){mcFiles.forEach(f=>f.active=true);mcRefresh();}
 const mcQueue=[]; async function mcLoad(files){mcQueue.push(...Array.from(files||[]));if(mcBusy)return;mcBusy=true;try{while(mcQueue.length)await loadExcelFile(mcQueue.shift());}finally{mcBusy=false;}}
-const qcLabels={etDate:'植入日期',isFet:'植入類型（FET=1／解凍）',doctor:'主治醫師',age:'年齡',thawStaff:'解凍人員',etStaff:'植入人員',biopsyStaff:'切片人員',freezeStaff:'冷凍人員',etCount:'植入顆數',sac:'Sac 數（臨床懷孕）',fhb:'FHB',liveBirth:'活產數',pgt:'PGT 詳細結果',grade:'胚胎等級',donor:'捐贈來源',biopsyFlag:'是否切片（0／1）'};
+const qcLabels={etDay:'胚胎培養天數',etDate:'植入日期',isFet:'植入類型（FET=1／解凍）',doctor:'主治醫師',age:'年齡',thawStaff:'解凍人員',etStaff:'植入人員',biopsyStaff:'切片人員',freezeStaff:'冷凍人員',etCount:'植入顆數',sac:'Sac 數（臨床懷孕）',fhb:'FHB',liveBirth:'活產數',pgt:'PGT 詳細結果',grade:'胚胎等級',donor:'捐贈來源',biopsyFlag:'是否切片（0／1）'};
 function qcEsc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function qcMapRows(rows){qcMapped=false;qcMapping={};if(!rows.length)return rows;
 const keys=Object.keys(rows[0]).filter(k=>k!=='__excelRow');const norm=x=>String(x).replace(/\s+/g,'').toLowerCase();
@@ -989,7 +1000,7 @@ const legacy= ['etDate','isFet','sac','pgt','donor','liveBirth'].every(k=>COL_AL
 const ty=['11','類型','PGS','embryo grade','ICSI/INS'].every(k=>keys.some(h=>norm(h)===norm(k))); const extra={etDate:['Unnamed: 0','__EMPTY_0','日期','ET Date',...(ty?['11']:[])],isFet:['類型','Transfer Type'],sac:['Sac數','Sac count'],biopsyFlag:['PGS(0=未切片,1=有切片)','是否切片',...(ty?['PGS']:[])],doctor:['Dr.'],etCount:['ET No.'],etStaff:['ET胚胎師'],biopsyStaff:['biopsy'],freezeStaff:ty?['ICSI/INS']:[],grade:['embryo grade'],pgt:ty?['embryo grade']:[]};
 const d=document.createElement('dialog');d.style.cssText='width:min(720px,92vw);max-height:85vh;overflow:auto;border:1px solid #ccc;border-radius:14px;padding:24px;background:white;color:#263747';
 d.innerHTML='<h2>智慧欄位辨識確認</h2><p>請確認欄位臨床意義。每列須代表一個植入週期。未提供的欄位不視為陰性。辨識後沿用原本六大分頁。捐贈姓名欄的「無」及去識別化後的「無**」視為自卵；未提供捐贈欄位仍為未知。已對映 Sac 欄位時，空白視為未懷孕；無效非空白數值不納入成效分析；缺少活產欄不計算活產及流產率。</p>'+Object.entries(qcLabels).map(([k,l])=>{const a=[...(COL_ALIASES[k]||[]),...(extra[k]||[])];const hit=keys.find(h=>a.some(x=>norm(x)===norm(h)));return '<label style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0">'+qcEsc(l)+'<select data-k="'+k+'"><option value="">未提供</option>'+keys.map(h=>'<option '+(h===hit?'selected':'')+' value="'+qcEsc(h)+'">'+qcEsc(h)+'</option>').join('')+'</select></label>'}).join('')+'<label><input type="checkbox" id="qcConfirm"> 我確認欄位意義及每列一個週期</label><p><button id="qcApply">確認並分析</button> <button id="qcCancel">取消</button></p>';document.body.append(d);qcShowImportDialog(d);
-return await new Promise((resolve,reject)=>{const cancel=()=>{d.remove();reject(new Error('已取消欄位確認'));};d.oncancel=e=>{e.preventDefault();cancel();};d.querySelector('#qcCancel').onclick=cancel;d.querySelector('#qcApply').onclick=()=>{if(!d.querySelector('#qcConfirm').checked)return alert('請先確認欄位意義');const m={};d.querySelectorAll('select').forEach(x=>m[x.dataset.k]=x.value);if(!m.etDate||!m.isFet||!m.sac)return alert('須確認植入日期、植入類型及 Sac 欄位');qcMapping=m;qcMapped=true;d.remove();resolve(rows.map(r=>{const o={...r,__qcOriginal:{...r}};for(const [k,h] of Object.entries(m)){if(!COL_ALIASES[k])continue;if(!h){o[COL_ALIASES[k][0]]=null;continue;}let v=r[h];if(k==='isFet'){const t=String(v??'').trim().toLowerCase();v=['1','是','fet','解凍','冷凍','解凍植入'].includes(t)?1:['0','否','fresh','新鮮','新鮮植入'].includes(t)?0:null;}o[COL_ALIASES[k][0]]=v;}o.__qcBiopsy=m.biopsyFlag?String(r[m.biopsyFlag]??'').trim().toUpperCase():null;if(ty&&o.__qcBiopsy==='V')o.__qcBiopsy='1';if(ty&&m.pgt&&m.pgt===m.grade){const t=String(r[m.pgt]??'');const hits=t.match(/\b(?:euploidy?\b#*|aneuploidy?\b|low\s*mosaic(?:ism)?|high\s*mosaic(?:ism)?|wild\s*type|carrier|no\s*signal)\b#*/gi)||[];o[COL_ALIASES.pgt[0]]=hits.join(',')||null;}return o;}));};});}
+return await new Promise((resolve,reject)=>{const cancel=()=>{d.remove();reject(new Error('已取消欄位確認'));};d.oncancel=e=>{e.preventDefault();cancel();};d.querySelector('#qcCancel').onclick=cancel;d.querySelector('#qcApply').onclick=()=>{if(!d.querySelector('#qcConfirm').checked)return alert('請先確認欄位意義');const m={};d.querySelectorAll('select').forEach(x=>m[x.dataset.k]=x.value);if(!m.etDate||!m.isFet||!m.sac)return alert('須確認植入日期、植入類型及 Sac 欄位');qcMapping=m;qcMapped=true;d.remove();resolve(rows.map(r=>{const o={...r,__qcOriginal:{...r}};for(const [k,h] of Object.entries(m)){if(!COL_ALIASES[k])continue;if(!h){o[COL_ALIASES[k][0]]=null;continue;}let v=r[h];if(k==='isFet'){const t=String(v??'').trim().toLowerCase();v=['1','是','fet','解凍','冷凍','解凍植入'].includes(t)?1:['0','否','fresh','新鮮','新鮮植入'].includes(t)?0:null;}o[COL_ALIASES[k][0]]=v;}o.__qcBiopsy=m.biopsyFlag?String(r[m.biopsyFlag]??'').trim().toUpperCase():null;if(ty&&o.__qcBiopsy==='V')o.__qcBiopsy='1';if(ty&&o.__qcBiopsy==='X')o.__qcBiopsy='0';if(ty&&m.pgt&&m.pgt===m.grade){const t=String(r[m.pgt]??'');const hits=qcMixedPGT(t);o[COL_ALIASES.pgt[0]]=hits.join(',')||null;}return o;}));};});}
 function qcShowImportDialog(d){
   if(typeof d.showModal==='function'){try{d.showModal();return;}catch(_){}}
   d.setAttribute('open','');d.style.position='fixed';d.style.top='5vh';d.style.left='50%';d.style.transform='translateX(-50%)';d.style.zIndex='100000';d.style.boxShadow='0 0 0 100vmax rgba(0,0,0,.35)';
@@ -1070,6 +1081,7 @@ document.getElementById('fileInput').addEventListener('change', function(e) {
 
 // Smart column alias & whitespace-tolerant lookup
 const COL_ALIASES = {
+  etDay: ['胚胎資料_ET Day_thaw','胚胎資料_ET Day','ET Day','培養天數'],
   isFet: ['是否解凍胚胎植入', '解凍胚胎植入', '是否FET', 'FET'],
   etDate: ['植入日期', '胚胎植入日期', 'ET日期'],
   doctor: ['主治醫師', '醫師', '主治醫生'],
@@ -1195,10 +1207,12 @@ function classifyPGT(val) {
   return 'High Mosaic/其他';
 }
 
+function qcMixedPGT(v){const t=String(v??'').normalize('NFKC');const hits=t.match(/aneuploidy?|euploidy?|low\s*mosaic(?:ism)?|high\s*mosaic(?:ism)?|wild[\s-]*type|carrier|no\s*signal|(?<![a-z])eu(?:[x*]\d+)?(?![a-z])/gi)||[];return hits.map(x=>/^eu(?:[x*]\d+)?$/i.test(x)?'Euploid':x);}
+function qcD3(r){const d=getCol(r,'etDay');const g=String(getCol(r,'grade')??'').normalize('NFKC');return /(?:^|[,，、;；/+\s])(?:D\s*3|3(?:\.0)?)(?=$|[,，、;；/+\s])/i.test(String(d??''))||/(?:^|[^a-z0-9])D\s*3(?!\d)|(?:^|[^a-z0-9])\d{1,2}\s*G\s*[1-5](?!\d)/i.test(g);}
 function classifyGrade(val) {
   if (!val) return '未知';
   const s = String(val).toUpperCase();
-  const matches = s.match(/(AA|AB|BA|BB|BC|CB|CC)/g);
+  const matches = s.match(/(AA|AB|BA|BB|AC|CA|BC|CB|CC)/g);
   if (!matches) return '其他';
   if (matches.includes('AA')) return 'AA (頂級)';
   if (matches.includes('AB') || matches.includes('BA')) return 'AB/BA (良好)';
@@ -1395,7 +1409,7 @@ function exportModalExcel() {
 }
 
 
-const STAFF_KEYS = ['thawStaff', 'etStaff', 'biopsyStaff', 'freezeStaff'];
+const STAFF_KEYS = ['biopsyStaff', 'freezeStaff', 'thawStaff', 'etStaff'];
 
 function getCheckedValues(containerId) {
   const el = document.getElementById(containerId);
@@ -1555,6 +1569,7 @@ function runAnalysis() {
     if (!d) return;
     const etCount = parseEtCount(getCol(r, 'etCount'));
     if (!(etCount > 0)) return;
+    if (qcD3(r)) return;
 
     const sacRaw=getCol(r,'sac');
     if(r.__mcMapped && (!r.__mcMapping.sac || (sacRaw!=null && String(sacRaw).trim()!=='' && (!Number.isInteger(Number(sacRaw)) || Number(sacRaw)<0)))) return;
@@ -1583,8 +1598,9 @@ function runAnalysis() {
     const isTracked = hasLbColumn && (lbCut ? (d <= lbCut) : true);
 
     const pgtRaw = getCol(r, 'pgt');
-    const biopsy = r.__mcMapped && r.__mcMapping.biopsyFlag ? (r.__qcBiopsy==='1'?true:r.__qcBiopsy==='0'?false:hasBiopsy(pgtRaw)?true:null) : r.__mcMapped && !r.__mcMapping.pgt ? null : hasBiopsy(pgtRaw);
-    const pgt = r.__mcMapped && (!r.__mcMapping.pgt || (r.__mcMapping.biopsyFlag && !hasBiopsy(pgtRaw))) ? (biopsy===false?'無切片':'未知') : classifyPGT(pgtRaw);
+    const pgtConflict = r.__mcMapped && r.__qcBiopsy==='0' && hasBiopsy(pgtRaw);
+    const biopsy = pgtConflict ? null : r.__mcMapped && r.__mcMapping.biopsyFlag ? (r.__qcBiopsy==='1'?true:r.__qcBiopsy==='0'?false:hasBiopsy(pgtRaw)?true:null) : r.__mcMapped && !r.__mcMapping.pgt ? null : hasBiopsy(pgtRaw);
+    const pgt = pgtConflict ? '未知' : r.__mcMapped && (!r.__mcMapping.pgt || (r.__mcMapping.biopsyFlag && !hasBiopsy(pgtRaw))) ? (biopsy===false?'無切片':'未知') : classifyPGT(pgtRaw);
     const grade = classifyGrade(getCol(r, 'grade'));
     const donorRaw = getCol(r, 'donor');
     const donorName = donorRaw ? String(donorRaw).trim() : '無';
@@ -1732,10 +1748,10 @@ function withTotal(entries, rows) { return rows.length ? [['全部',rows],...ent
 function totalBarColor(color) { return ctx => ctx.dataIndex === 0 && String(ctx.chart.data.labels[0]).startsWith('全部') ? '#374B58' : color; }
 function renderEmbryologistTab(records, years, cutYm) {
   const roles = [
-    { key: 'thawStaff', title: '解凍胚胎師（解凍胚胎技術員 / 解凍人）' },
-    { key: 'etStaff', title: '植入胚胎師（植入胚胎師 / 植入人）' },
     { key: 'biopsyStaff', title: '切片胚胎師（D5 觀察人員 / 切片人）' },
-    { key: 'freezeStaff', title: '冷凍胚胎師（D5 觀察確認人員 / 冷凍人）' }
+    { key: 'freezeStaff', title: '冷凍胚胎師（D5 觀察確認人員 / 冷凍人）' },
+    { key: 'thawStaff', title: '解凍胚胎師（解凍胚胎技術員 / 解凍人）' },
+    { key: 'etStaff', title: '植入胚胎師（植入胚胎師 / 植入人）' }
   ];
 
   let html = '';
@@ -1828,6 +1844,7 @@ function renderEmbryologistTab(records, years, cutYm) {
           <div class="chart-box"><canvas id="chart_sac_${idx}"></canvas></div>
           <div class="chart-box"><canvas id="chart_lb_${idx}"></canvas></div>
         </div>
+        <details class="qc-role-detail"><summary><span class="qc-open-label">展開詳細數據</span><span class="qc-close-label">收合詳細數據</span></summary>
         <div class="table-wrap">
           <table>
             <thead>
@@ -1845,7 +1862,7 @@ function renderEmbryologistTab(records, years, cutYm) {
             </thead>
             <tbody>${rowsHtml}</tbody>
           </table>
-        </div>
+        </div></details>
       </div>
     `;
   });
@@ -1993,6 +2010,7 @@ function renderQualityTab(records) {
         <h2>${role.title}</h2>
         <div class="desc">呈現每位胚胎師經手<strong>實際植入胚胎</strong>的組成佔比（包含有切片週期中「植入 Euploid 佔比」、「植入鑲嵌體佔比」與「植入囊胚等級佔比」），用以評估個案背景條件，並非該胚胎師全部送檢胚胎的整體整倍體率。</div>
         <div class="chart-box" style="height:290px; margin-bottom:18px;"><canvas id="chart_qual_${idx}"></canvas></div>
+        <details class="qc-role-detail"><summary><span class="qc-open-label">展開詳細數據</span><span class="qc-close-label">收合詳細數據</span></summary>
         <div class="table-wrap">
           <table>
             <thead>
@@ -2004,7 +2022,7 @@ function renderQualityTab(records) {
             </thead>
             <tbody>${rowsHtml}</tbody>
           </table>
-        </div>
+        </div></details>
       </div>
     `;
   });
@@ -2522,10 +2540,10 @@ function renderReportTab(records, years, cutYm) {
 
   // 3. Embryologist consistency & Case-mix attribution
   const roles = [
-    { key: 'thawStaff', name: '解凍胚胎師' },
-    { key: 'etStaff', name: '植入胚胎師' },
     { key: 'biopsyStaff', name: '切片胚胎師' },
-    { key: 'freezeStaff', name: '冷凍胚胎師' }
+    { key: 'freezeStaff', name: '冷凍胚胎師' },
+    { key: 'thawStaff', name: '解凍胚胎師' },
+    { key: 'etStaff', name: '植入胚胎師' }
   ];
 
   const embFindings = [];
@@ -2623,8 +2641,8 @@ function renderReportTab(records, years, cutYm) {
   }
 
   const qcGroups = [
-    ['freezeStaff','冷凍胚胎師'], ['etStaff','植入胚胎師'],
-    ['thawStaff','解凍胚胎師'], ['biopsyStaff','切片胚胎師'], ['doctor','主治醫師']
+    ['biopsyStaff','切片胚胎師'], ['freezeStaff','冷凍胚胎師'],
+    ['thawStaff','解凍胚胎師'], ['etStaff','植入胚胎師'], ['doctor','主治醫師']
   ].map(([key,name]) => {
     const entries = getStaffList(records,key).filter(e => e[1].length >= 5);
     const rates = entries.map(([,l]) => l.filter(r => r.sacPos === 1).length / l.length * 100);
@@ -2747,7 +2765,7 @@ function renderReportLBR(source,cutYm){
   exportSheets['客觀品管分析摘要']=[{'分析構面':'活產追蹤','摘要內容':qcFollow(source)+'；尚無符合活產追蹤條件的週期'}];
   document.getElementById('tab-report').innerHTML='<div class="card">'+qcControls(5,qc5source,qc5year,qc5metric)+'<h2>活產率品質監測</h2><p>活產率：—（尚無符合活產追蹤條件的週期）</p><p>'+qcFollow(source)+'</p></div>'+qcDefinitions(5);return;
  }
- const groups=[['month','全院月度'],['freezeStaff','冷凍胚胎師'],['etStaff','植入胚胎師'],['thawStaff','解凍胚胎師'],['biopsyStaff','切片胚胎師'],['doctor','主治醫師']].map(([key,name])=>{
+ const groups=[['month','全院月度'],['biopsyStaff','切片胚胎師'],['freezeStaff','冷凍胚胎師'],['thawStaff','解凍胚胎師'],['etStaff','植入胚胎師'],['doctor','主治醫師']].map(([key,name])=>{
  let entries;if(key==='month'){let map=new Map();records.forEach(r=>{let m=r.etDateStr.slice(0,7);if(!map.has(m))map.set(m,[]);map.get(m).push(r);});entries=[...map.entries()].sort((a,b)=>a[0].localeCompare(b[0])).filter(e=>e[1].length>=3);}else entries=getStaffList(records,key).filter(e=>e[1].length>=5);
  let rates=entries.map(e=>rate(e[1])),{mean,sd}=calcMeanSd(rates),total=key==='month'||key==='doctor'?records:roleTotal(records,key);return {key,name,entries,rates,mean,sd,total};});
  let summary=groups.map(qc5Summary);
@@ -2788,7 +2806,7 @@ function qc6number(r){return r.etCount ?? 0;}
 function qc6match(r){let n=qc6number(r);return qc6count==='all'||(qc6count==='3'?n>=3:n===Number(qc6count));}
 function qc6change(v){qc6count=v;renderQC6(qc6state.source);}
 let qc6state={items:[],selected:0,source:[]};
-const qc6roles=[['freezeStaff','冷凍'],['thawStaff','解凍'],['etStaff','植入'],['biopsyStaff','切片'],['doctor','醫師']];
+const qc6roles=[['biopsyStaff','切片'],['freezeStaff','冷凍'],['thawStaff','解凍'],['etStaff','植入'],['doctor','醫師']];
 const qc6esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function qc6age(r){return validAge(getCol(r.raw,'age'));}
 function qc6pgt(r){return r.pgt==='無切片'?'未切片':r.pgt==='Low Mosaicism'?'Low Mosaic':r.pgt;}
