@@ -1005,11 +1005,14 @@ function qcShowImportDialog(d){
   if(typeof d.showModal==='function'){try{d.showModal();return;}catch(_){}}
   d.setAttribute('open','');d.style.position='fixed';d.style.top='5vh';d.style.left='50%';d.style.transform='translateX(-50%)';d.style.zIndex='100000';d.style.boxShadow='0 0 0 100vmax rgba(0,0,0,.35)';
 }
+function qcInferSite(name){const t=String(name??'').normalize('NFKC').replace(/臺/g,'台');const hits=['台北','桃園','台中'].filter(site=>t.includes(site));return hits.length===1?hits[0]:'';}
+function qcCanonicalSite(value){const t=String(value??'').trim();return ['臺北','臺中'].includes(t)?t.replace('臺','台'):t;}
 function qcAskSite(file){return new Promise(resolve=>{
   const d=document.createElement('dialog');d.style.cssText='width: min(420px,90vw);max-height:85vh;overflow:auto;border:1px solid #ccc;border-radius:14px;padding:20px;background:white;color:#263747';
-  d.innerHTML='<h2>請輸入院區名稱</h2><p>'+qcEsc(file.name)+'</p><input aria-label="院區名稱" style="width:100%;font-size:16px;padding:8px"><p><button type="button" class="btn" data-ok>確認並繼續</button> <button type="button" class="btn btn-reset" data-cancel>取消</button></p><p data-msg role="alert"></p>';
-  const input=d.querySelector('input');input.value=file.name.replace(/\.[^.]+$/,'');
-  const finish=v=>{d.remove();resolve(v);};d.querySelector('[data-ok]').onclick=()=>{const v=input.value.trim();if(v)finish(v);else d.querySelector('[data-msg]').textContent='請輸入院區名稱';};d.querySelector('[data-cancel]').onclick=()=>finish(null);d.oncancel=e=>{e.preventDefault();finish(null);};document.body.appendChild(d);qcShowImportDialog(d);
+  const inferred=qcInferSite(file.name);
+  d.innerHTML='<h2>確認上傳院區</h2><p>'+qcEsc(file.name)+'</p><p style="color:'+(inferred?'#4C8B7D':'#956016')+'">'+(inferred?'已依檔名自動辨識院區，可手動修改。':'無法唯一辨識院區，請手動輸入。')+'</p><input aria-label="院區名稱" style="width:100%;font-size:16px;padding:8px"><p><button type="button" class="btn" data-ok>確認並繼續</button> <button type="button" class="btn btn-reset" data-cancel>取消</button></p><p data-msg role="alert"></p>';
+  const input=d.querySelector('input');input.value=inferred;input.placeholder='例如：台北、桃園、台中';
+  const finish=v=>{d.remove();resolve(v);};d.querySelector('[data-ok]').onclick=()=>{const v=qcCanonicalSite(input.value);if(v)finish(v);else d.querySelector('[data-msg]').textContent='請輸入院區名稱';};d.querySelector('[data-cancel]').onclick=()=>finish(null);d.oncancel=e=>{e.preventDefault();finish(null);};document.body.appendChild(d);qcShowImportDialog(d);
 });}
 async function loadExcelFile(file) {
   if (!file) return;
