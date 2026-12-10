@@ -1102,7 +1102,11 @@ const COL_ALIASES = {
   donor: ['捐贈/受贈病患姓名', '捐贈/受贈', '受贈病患姓名', '捐贈病患姓名']
 };
 
-function getCol(row,key){const v=mcOriginalCol(row,key);if(!v||!row.__mcSite||new Set(mcFiles.map(f=>f.site)).size<2||!['doctor','thawStaff','etStaff','biopsyStaff','freezeStaff'].includes(key))return v;return String(v).split(/[,、，/]/).map(n=>n.trim()).filter(Boolean).map(n=>['測試胚胎師','測試醫師','無','NA','N/A','-'].includes(n)?n:n+'（'+row.__mcSite.replace(/[<>&"'/,、，]/g,'')+'）').join(',');}
+const QC_STAFF_ALIAS=Object.freeze({'黃詩惟':'蕭亦聆'});
+const QC_ALIAS_ROLES=['thawStaff','etStaff','biopsyStaff','freezeStaff'];
+function qcAliasStaff(v){return [...new Set(String(v??'').split(/[,、，/]/).map(n=>n.trim()).filter(Boolean).map(n=>Object.prototype.hasOwnProperty.call(QC_STAFF_ALIAS,n)?QC_STAFF_ALIAS[n]:n))].join(',');}
+function getCol(row,key){let v=mcOriginalCol(row,key);if(v&&QC_ALIAS_ROLES.includes(key))v=qcAliasStaff(v);if(!v||!row.__mcSite||new Set(mcFiles.map(f=>f.site)).size<2||!['doctor',...QC_ALIAS_ROLES].includes(key))return v;return String(v).split(/[,、，/]/).map(n=>n.trim()).filter(Boolean).map(n=>['測試胚胎師','測試醫師','無','NA','N/A','-'].includes(n)?n:n+'（'+row.__mcSite.replace(/[<>&"'/,、，]/g,'')+'）').join(',');}
+function qcStaffAudit(r){const out={};for(const [key,label] of [['biopsyStaff','切片'],['freezeStaff','冷凍'],['thawStaff','解凍'],['etStaff','植入']]){out['QC原始'+label+'人員']=mcOriginalCol(r.raw,key)??'';out['QC統計'+label+'人員']=(r[key]||[]).join(', ');}return out;}
 function mcOriginalCol(row, key) {
   const aliases = COL_ALIASES[key] || [key];
   for (const name of aliases) {
@@ -1384,10 +1388,7 @@ function openRawModal(id, mode = 'all') {
     'FHB': getCol(r.raw, 'fhb') ?? '',
     '活產數原始值': r.lbRawStr,
     '系統判定狀態': statusLabel(r),
-    '解凍胚胎師': r.thawStaff.join(', '),
-    '植入胚胎師': r.etStaff.join(', '),
-    '切片胚胎師': r.biopsyStaff.join(', '),
-    '冷凍胚胎師': r.freezeStaff.join(', ')
+    ...qcStaffAudit(r)
   }));
 
   document.getElementById('rawModalTable').innerHTML = `
@@ -1858,7 +1859,7 @@ function renderEmbryologistTab(records, years, cutYm) {
     html += `
       <div class="card">
         <h2>${role.title}</h2>
-        <div class="desc">每位人員與「其餘所有同事合計」進行雙尾 Fisher 精確檢定（p &lt; 0.05 為達統計顯著差異）。活產率與流產率皆僅計入 ${cutYm}（含）以前植入且<strong>已有明確分娩結果</strong>之已結案週期（流產率分母為已結案之 sac ≥ 1 懷孕週期，不含活產欄空白）；活產欄空白者獨立列於「追蹤中(空白)」。<strong>點擊任一數字可檢視原始 Excel 明細。</strong></div>
+        <div class="desc">每位人員與同期同院區、同職務其他胚胎師合併週期進行雙尾 Fisher 精確檢定（排除本人及代登姓名歸屬週期）（p &lt; 0.05 為達統計顯著差異）。活產率與流產率皆僅計入 ${cutYm}（含）以前植入且<strong>已有明確分娩結果</strong>之已結案週期（流產率分母為已結案之 sac ≥ 1 懷孕週期，不含活產欄空白）；活產欄空白者獨立列於「追蹤中(空白)」。<strong>點擊任一數字可檢視原始 Excel 明細。</strong></div>
         <div class="chart-row">
           <div class="chart-box"><canvas id="chart_sac_${idx}"></canvas></div>
           <div class="chart-box"><canvas id="chart_lb_${idx}"></canvas></div>
@@ -2888,7 +2889,7 @@ function qxMeta(root){const date=['startDate','endDate','lbCutoff'].map(id=>docu
 function qxDownload(blob,name){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 
 function qxId(r){return JSON.stringify([r.raw.__mcSite,r.raw.__mcFile,r.raw.__mcSheet,r.excelRow]);}
-function qxRaw(r){return {...Object.fromEntries(Object.entries(r.raw.__qcOriginal||r.raw).filter(([k])=>!k.startsWith('__'))),'QC追溯ID':qxId(r),'QC院區':r.raw.__mcSite,'QC來源檔案':r.raw.__mcFile,'QC工作表':r.raw.__mcSheet,'QC原始列號':r.excelRow,'QC冷凍天數':r.freezeDay,'QC胚胎等級':r.grade,'QC染色體':r.pgt,'QC懷孕':r.sacPos,'QC活產狀態':r.lbStatus};}
+function qxRaw(r){return {...Object.fromEntries(Object.entries(r.raw.__qcOriginal||r.raw).filter(([k])=>!k.startsWith('__'))),...qcStaffAudit(r),'QC追溯ID':qxId(r),'QC院區':r.raw.__mcSite,'QC來源檔案':r.raw.__mcFile,'QC工作表':r.raw.__mcSheet,'QC原始列號':r.excelRow,'QC冷凍天數':r.freezeDay,'QC胚胎等級':r.grade,'QC染色體':r.pgt,'QC懷孕':r.sacPos,'QC活產狀態':r.lbStatus};}
 function qxXml(v){return String(v??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));}
 
 let qxImageLib;
