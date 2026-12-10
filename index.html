@@ -571,6 +571,10 @@ tr:has(>td:first-child>strong:first-child) { background: #e5edf0; }
 .qc-role-detail .qc-close-label, .qc-role-detail[open] .qc-open-label { display:none; }
 .qc-role-detail[open] .qc-close-label { display:inline; }
 .qc-role-detail > .table-wrap { margin-top:12px; }
+
+/* Compact clinical staff and physician tables; preserve font sizes and horizontal fallback. */
+#tab-emb th,#tab-emb td,#tab-qual th,#tab-qual td,#tab-doc th,#tab-doc td {padding-left:7px;padding-right:7px;}
+#tab-emb th,#tab-qual th,#tab-doc th {white-space:normal;line-height:1.35;}
 </style>
 <style>#tab-personal .qc6badge{display:inline-block;padding:5px 9px;border-radius:6px;font-weight:700;white-space:normal;line-height:1.4}#tab-personal .ok{background:#DFECE5;color:#3E796B}#tab-personal .warn{background:#F9E5B9;color:#956016}#tab-personal .action{background:#F4D5D8;color:#AC3948}#tab-personal .neutral{background:#EAE5E2;color:#797573}#tab-personal .qc6plotrow{display:grid;grid-template-columns:minmax(120px,2fr) 3fr 55px;gap:12px;align-items:center;padding:6px 0;font-size:13px}#tab-personal .qc6track{height:18px;position:relative;background:linear-gradient(to right,#f4d5d8 0 20%,#f9e5b9 20% 30%,#f3efec 30% 50%,#e5eee9 50% 100%);border-radius:3px}#tab-personal .qc6track i{position:absolute;top:3px;width:12px;height:12px;border-radius:50%;transform:translateX(-50%);background:currentColor}#tab-personal th{white-space:normal;overflow-wrap:anywhere}</style><style>.qc-definitions{font-size:12px;line-height:1.55;color:#797573;margin:16px 0 0;padding:10px 12px;border-top:1px solid #ddd4cf}.qc-definitions h3{font-size:13px!important;color:#797573;margin:0 0 5px}.qc-definitions p{font-size:inherit!important;line-height:inherit;margin:4px 0}</style><style>#placeholder{max-width:960px;margin:32px auto;border-radius:16px;box-shadow:0 8px 28px #48545b0d}.qc53brand{display:grid;justify-items:center;gap:8px;margin-bottom:24px;color:var(--heading);font-size:24px;font-weight:700}.qc53brand small,.qc53brand span{font-size:11px;letter-spacing:.1em;color:var(--muted)}.qc53format{max-width:760px;margin:0 auto 22px;color:var(--muted);font-size:13px}.qc53format summary{cursor:pointer}.qc53features{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:28px}.qc53features span{padding:9px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--heading)}.qc53dialog{width:min(540px,94vw);max-height:85vh;overflow:auto;border:1px solid var(--border);border-radius:12px;padding:22px;color:var(--text);background:var(--card)}.qc53dialog::backdrop{background:#48545b66}.qc53dialog input[type=search]{width:100%;padding:10px;border:1px solid var(--border);border-radius:6px}.qc53names{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;max-height:40vh;overflow:auto;margin:12px 0}.qc53names label{padding:8px;background:var(--bg);border-radius:5px}.qc53names label[hidden]{display:none}@media(max-width:600px){#placeholder{padding:32px 16px!important}.qc53brand{font-size:20px}}</style><style>
 /* v53.1: landing-only alignment; dashboard header retains original layout */
@@ -1874,9 +1878,9 @@ function renderEmbryologistTab(records, years, cutYm) {
                 ${years.map(y => `<th>${y} 懷孕率</th>`).join('')}
                 <th>合計懷孕率 (sac)</th>
                 <th class="col-center">懷孕率統計檢定</th>
-                <th>已結案活產率 (≤${cutYm})</th>
+                <th>已結案活產率</th>
                 <th class="col-center">活產率統計檢定</th>
-                <th>流產率 (活產=0或FHB=0/已結案sac)</th>
+                <th>流產率</th>
                 <th>追蹤中 (空白)</th>
               </tr>
             </thead>
@@ -2003,8 +2007,8 @@ function renderQualityTab(records) {
       Object.assign(sObj, {
         '植入Euploid佔比': pct(eupN, pgtList.length),
         '植入LowMosaic佔比': pct(lmN, pgtList.length),
-        '植入胚胎皆為BB以上之週期比例': pct(goodList.length,n),
-        'D5週期比例（D2–D7）': freezeDen(list).length?pct(freezeDen(list).filter(r=>r.freezeDay==='D5').length,freezeDen(list).length):'N/A', 'D5週期數':freezeDen(list).filter(r=>r.freezeDay==='D5').length,'可確認單一天數週期數':freezeDen(list).length,'平均植入顆數': avgEt==='—'?null:Number(avgEt)
+        'BB 以上之週期比例': pct(goodList.length,n),
+        'D5比例': freezeDen(list).length?pct(freezeDen(list).filter(r=>r.freezeDay==='D5').length,freezeDen(list).length):'N/A', 'D5週期數':freezeDen(list).filter(r=>r.freezeDay==='D5').length,'可確認單一天數週期數':freezeDen(list).length,'平均植入顆數': avgEt==='—'?null:Number(avgEt)
       });
       sheetRows.push(sObj);
     });
@@ -2016,7 +2020,7 @@ function renderQualityTab(records) {
     html += `
       <div class="card">
         <h2>${role.title}</h2>
-        <div class="desc">呈現每位胚胎師經手<strong>實際植入胚胎</strong>的組成佔比（包含有切片週期中「植入 Euploid 佔比」、「植入 Low Mosaic 佔比」與「全部植入胚胎 BB 以上週期比例」），用以評估個案背景條件，並非該胚胎師全部送檢胚胎的整體整倍體率。BB以上：每顆均為 AA、AB、BA 或 BB，等級數須與植入顆數一致；分母為全部有效週期，未知不計入分子。</div>
+        <div class="desc">呈現每位胚胎師經手<strong>實際植入胚胎</strong>的組成佔比（包含有切片週期中「植入 Euploid 佔比」、「植入 Low Mosaic 佔比」與「全部植入胚胎 BB 以上週期比例」），用以評估個案背景條件，並非該胚胎師全部送檢胚胎的整體整倍體率。BB以上：每顆均為 AA、AB、BA 或 BB，等級數須與植入顆數一致；分母為全部有效週期，未知不計入分子。D5比例以可確認單一 D2–D7 冷凍天數的週期為分母。</div>
         <div class="chart-box" style="height:290px; margin-bottom:18px;"><canvas id="chart_qual_${idx}"></canvas></div>
         <details class="qc-role-detail"><summary><span class="qc-open-label">展開詳細數據</span><span class="qc-close-label">收合詳細數據</span></summary>
         <div class="table-wrap">
@@ -2025,7 +2029,7 @@ function renderQualityTab(records) {
               <tr>
                 <th>人員</th><th>週期數</th><th>平均年齡</th><th>受贈比例</th>${biopsyTh}
                 <th>植入 Euploid 佔比</th><th>植入 Low Mosaic 佔比</th>
-                <th>植入胚胎皆為 BB 以上之週期比例</th><th>D5比例（D2–D7）</th><th>平均植入顆數</th>
+                <th>BB 以上之週期比例</th><th>D5比例</th><th>平均植入顆數</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
@@ -2052,7 +2056,7 @@ function renderQualityTab(records) {
             borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
           },
           {
-            label: '植入胚胎皆為 BB 以上之週期比例',
+            label: 'BB 以上之週期比例',
             data: entries.map(([, l]) => pctNum(l.filter(qcAllBB).length, l.length)),
             backgroundColor: NATURE_PALETTE.dustyTeal,
             borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
@@ -2136,7 +2140,7 @@ function renderDoctorTab(records, cutYm) {
       [`追蹤中空白筆數(≤${cutYm})`]: trkPendingList.length,
       '病患平均年齡': (avgAge === "—" ? null : Number(avgAge)), '受贈卵比例': pct(donorN, n),
       'PGT切片比例': pct(pgtList.length, n), '植入Euploid佔比': pct(eupN, pgtList.length),
-      '植入胚胎皆為BB以上之週期比例': pct(goodList.length,n), 'D5週期比例（D2–D7）': freezeDen(list).length?pct(freezeDen(list).filter(r=>r.freezeDay==='D5').length,freezeDen(list).length):'N/A', 'D5週期數':freezeDen(list).filter(r=>r.freezeDay==='D5').length,'可確認單一天數週期數':freezeDen(list).length,'平均植入顆數': avgEt==='—'?null:Number(avgEt)
+      'BB 以上之週期比例': pct(goodList.length,n), 'D5比例': freezeDen(list).length?pct(freezeDen(list).filter(r=>r.freezeDay==='D5').length,freezeDen(list).length):'N/A', 'D5週期數':freezeDen(list).filter(r=>r.freezeDay==='D5').length,'可確認單一天數週期數':freezeDen(list).length,'平均植入顆數': avgEt==='—'?null:Number(avgEt)
     });
   });
 
@@ -2145,16 +2149,16 @@ function renderDoctorTab(records, cutYm) {
   document.getElementById('tab-doc').innerHTML = `
     <div class="card">
       <h2>主治醫師懷孕率、活產率與個案組成結構（Case-Mix）</h2>
-      <div class="desc">顯著性檢定以同院區其他有署名醫師週期為基準，排除個人週期；全部為整體成效參考。同步呈現每位醫師的病患平均年齡、受贈比例、PGT 切片比例、植入 Euploid 佔比、全部植入胚胎 BB 以上週期比例（分母為全部有效週期，未知不計入分子）與平均植入顆數；活產率已排除活產欄空白之未結案個案。<strong>點擊任一數字可檢視原始 Excel 明細。</strong></div>
+      <div class="desc">顯著性檢定以同院區其他有署名醫師週期為基準，排除個人週期；全部為整體成效參考。同步呈現每位醫師的病患平均年齡、受贈比例、PGT 切片比例、植入 Euploid 佔比、全部植入胚胎 BB 以上週期比例（分母為全部有效週期，未知不計入分子）與平均植入顆數；BB以上須每顆均為 AA、AB、BA 或 BB，且等級數與植入顆數一致。D5比例以可確認單一 D2–D7 冷凍天數的週期為分母。已結案活產率及流產率追蹤截止為 ${cutYm}（含）；活產率排除未結案個案，流產率為確認流產（活產=0或FHB=0）除以已結案懷孕週期。<strong>點擊任一數字可檢視原始 Excel 明細。</strong></div>
       <div class="chart-box" style="height:320px; margin-bottom:20px;"><canvas id="chart_doc"></canvas></div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>主治醫師</th><th>總週期</th><th>臨床懷孕率 (sac)</th><th class="col-center">vs 同院區其他醫師</th>
-              <th>已結案活產率 (≤${cutYm})</th><th>流產率 (活產=0或FHB=0/已結案sac)</th><th>追蹤中(空白)</th>
+              <th>已結案活產率</th><th>流產率</th><th>追蹤中(空白)</th>
               <th>平均年齡</th><th>受贈比例</th>
-              <th>PGT 比例</th><th>植入 Euploid 佔比</th><th>植入胚胎皆為 BB 以上之週期比例</th><th>D5比例（D2–D7）</th><th>平均植入顆數</th>
+              <th>PGT 比例</th><th>植入 Euploid 佔比</th><th>BB 以上之週期比例</th><th>D5比例</th><th>平均植入顆數</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
