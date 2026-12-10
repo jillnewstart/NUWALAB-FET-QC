@@ -1212,6 +1212,12 @@ function classifyPGT(val) {
 
 function qcMixedPGT(v){const t=String(v??'').normalize('NFKC');const hits=t.match(/aneuploidy?|euploidy?|low\s*mosaic(?:ism)?|high\s*mosaic(?:ism)?|wild[\s-]*type|carrier|no\s*signal|(?<![a-z])eu(?:[x*]\d+)?(?![a-z])/gi)||[];return hits.map(x=>/^eu(?:[x*]\d+)?$/i.test(x)?'Euploid':x);}
 function qcD3(r){const d=getCol(r,'etDay');const g=String(getCol(r,'grade')??'').normalize('NFKC');return /(?:^|[,，、;；/+\s])(?:D\s*3|3(?:\.0)?)(?=$|[,，、;；/+\s])/i.test(String(d??''))||/(?:^|[^a-z0-9])D\s*3(?!\d)|(?:^|[^a-z0-9])\d{1,2}\s*G\s*[1-5](?!\d)/i.test(g);}
+function qcAllBB(r){
+ const n=Number(r.etCount), t=String(getCol(r.raw,'grade')??'').normalize('NFKC').toUpperCase().trim();
+ if(!Number.isInteger(n)||n<1||!t)return false;
+ const parts=t.split(/[,、;\/\s]+/).filter(Boolean);
+ return parts.length===n&&parts.every(p=>/^[1-6]?(AA|AB|BA|BB)$/.test(p));
+}
 function classifyGrade(val) {
   if (!val) return '未知';
   const s = String(val).toUpperCase();
@@ -1969,12 +1975,8 @@ function renderQualityTab(records) {
       const pgtList = list.filter(r => r.biopsy);
       const eupN = pgtList.filter(r => r.pgt === 'Euploid').length;
       const lmN = pgtList.filter(r => r.pgt === 'Low Mosaicism').length;
-      const hmN = pgtList.filter(r => r.pgt === 'High Mosaic/其他').length;
 
-      const aaN = list.filter(r => r.grade === 'AA (頂級)').length;
-      const abN = list.filter(r => r.grade === 'AB/BA (良好)').length;
-      const bbN = list.filter(r => r.grade === 'BB (中等)').length;
-      const ccN = list.filter(r => r.grade === 'BC/CB/CC (較差)').length;
+      const goodList = list.filter(qcAllBB);
       const avgEt = meanEtCount(list);
 
       const roleShortQ = role.title.split('（')[0];
@@ -1987,13 +1989,8 @@ function renderQualityTab(records) {
         <td>${pct(donorN, n)}</td>
         ${biopsyTd}
         <td><strong>${pct(eupN, pgtList.length)}</strong> <span class="num-sub">(${drillCell(`${eupN}/${pgtList.length}`, `${roleShortQ}【${name}】植入 Euploid 明細`, pgtList.filter(r => r.pgt === 'Euploid'))})</span></td>
-        <td>${pct(pgtList.filter(r=>r.pgt==='PGD／PGT-M').length,pgtList.length)}</td>
         <td>${pct(lmN, pgtList.length)}</td>
-        <td>${pct(hmN, pgtList.length)}</td>
-        <td><strong>${pct(aaN, n)}</strong> <span class="num-sub">(${drillCell(aaN, `${roleShortQ}【${name}】植入 AA 級胚胎明細`, list.filter(r => r.grade === 'AA (頂級)'))})</span></td>
-        <td>${pct(abN, n)}</td>
-        <td>${pct(bbN, n)}</td>
-        <td>${pct(ccN, n)} <span class="num-sub">(${drillCell(ccN, `${roleShortQ}【${name}】植入 C 級胚胎明細`, list.filter(r => r.grade === 'BC/CB/CC (較差)'))})</span></td>
+        <td><strong>${pct(goodList.length,n)}</strong> <span class="num-sub">(${drillCell(goodList.length+'/'+n, roleShortQ+'【'+name+'】全部植入胚胎BB以上',goodList)})</span></td>
         <td>${freezeCell(list)}</td><td>${avgEt==='—'?'—':avgEt+' 顆'}</td>
       </tr>`;
 
@@ -2004,11 +2001,8 @@ function renderQualityTab(records) {
       if (!isBiopsyRole) sObj['有切片比例'] = pct(pgtList.length, n);
       Object.assign(sObj, {
         '植入Euploid佔比': pct(eupN, pgtList.length),
-        '植入PGD／PGT-M佔比': pct(pgtList.filter(r=>r.pgt==='PGD／PGT-M').length,pgtList.length),
         '植入LowMosaic佔比': pct(lmN, pgtList.length),
-        '植入HighMos及其他佔比': pct(hmN, pgtList.length),
-        '植入AA級佔比': pct(aaN, n), '植入AB_BA佔比': pct(abN, n),
-        '植入BB級佔比': pct(bbN, n), '植入C級佔比': pct(ccN, n),
+        '植入胚胎皆為BB以上之週期比例': pct(goodList.length,n),
         'D5週期比例（D2–D7）': freezeDen(list).length?pct(freezeDen(list).filter(r=>r.freezeDay==='D5').length,freezeDen(list).length):'N/A', 'D5週期數':freezeDen(list).filter(r=>r.freezeDay==='D5').length,'可確認單一天數週期數':freezeDen(list).length,'平均植入顆數': avgEt==='—'?null:Number(avgEt)
       });
       sheetRows.push(sObj);
@@ -2021,7 +2015,7 @@ function renderQualityTab(records) {
     html += `
       <div class="card">
         <h2>${role.title}</h2>
-        <div class="desc">呈現每位胚胎師經手<strong>實際植入胚胎</strong>的組成佔比（包含有切片週期中「植入 Euploid 佔比」、「植入鑲嵌體佔比」與「植入囊胚等級佔比」），用以評估個案背景條件，並非該胚胎師全部送檢胚胎的整體整倍體率。</div>
+        <div class="desc">呈現每位胚胎師經手<strong>實際植入胚胎</strong>的組成佔比（包含有切片週期中「植入 Euploid 佔比」、「植入 Low Mosaic 佔比」與「全部植入胚胎 BB 以上週期比例」），用以評估個案背景條件，並非該胚胎師全部送檢胚胎的整體整倍體率。BB以上：每顆均為 AA、AB、BA 或 BB，等級數須與植入顆數一致；分母為全部有效週期，未知不計入分子。</div>
         <div class="chart-box" style="height:290px; margin-bottom:18px;"><canvas id="chart_qual_${idx}"></canvas></div>
         <details class="qc-role-detail"><summary><span class="qc-open-label">展開詳細數據</span><span class="qc-close-label">收合詳細數據</span></summary>
         <div class="table-wrap">
@@ -2029,8 +2023,8 @@ function renderQualityTab(records) {
             <thead>
               <tr>
                 <th>人員</th><th>週期數</th><th>平均年齡</th><th>受贈比例</th>${biopsyTh}
-                <th>植入 Euploid 佔比</th><th>植入 PGD／PGT-M 佔比</th><th>植入 Low Mosaic 佔比</th><th>植入 High Mos/其他 佔比</th>
-                <th>植入 AA 級佔比</th><th>植入 AB/BA 佔比</th><th>植入 BB 級佔比</th><th>植入 C 級佔比</th><th>D5比例（D2–D7）</th><th>平均植入顆數</th>
+                <th>植入 Euploid 佔比</th><th>植入 Low Mosaic 佔比</th>
+                <th>植入胚胎皆為 BB 以上之週期比例</th><th>D5比例（D2–D7）</th><th>平均植入顆數</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
@@ -2057,21 +2051,14 @@ function renderQualityTab(records) {
             borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
           },
           {
-            label: '植入 AA 級佔比',
-            data: entries.map(([, l]) => pctNum(l.filter(r => r.grade === 'AA (頂級)').length, l.length)),
+            label: '植入胚胎皆為 BB 以上之週期比例',
+            data: entries.map(([, l]) => pctNum(l.filter(qcAllBB).length, l.length)),
             backgroundColor: NATURE_PALETTE.dustyTeal,
             borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
-          },
-          {
-            label: '植入 C 級佔比',
-            data: entries.map(([, l]) => pctNum(l.filter(r => r.grade === 'BC/CB/CC (較差)').length, l.length)),
-            backgroundColor: NATURE_PALETTE.softCoral,
-            borderRadius: 0, borderColor: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? "#374B58" : "transparent", borderWidth: ctx => ctx.dataIndex === 0 && ctx.chart.data.labels[0] === "全部" ? 2 : 0
-          },
-          {label:'植入 PGD／PGT-M 佔比', data:entries.map(([,l])=>{const p=l.filter(r=>r.biopsy);return pctNum(p.filter(r=>r.pgt==='PGD／PGT-M').length,p.length);}),backgroundColor:'#A795B1'}
+          }
         ]
       },
-      options: outcomeChartOptions(buildScientificChartOptions(`${role.title.split(' ')[0]} — 植入 Euploid 佔比與囊胚等級佔比`, 'Proportion (%)'), (d,i)=>entries[i][1].filter(r=>d===0?r.pgt==='Euploid':d===1?r.grade==='AA (頂級)':d===2?r.grade==='BC/CB/CC (較差)':r.pgt==='PGD／PGT-M'))
+      options: outcomeChartOptions(buildScientificChartOptions(`${role.title.split(' ')[0]} — 植入 Euploid 與全部 BB 以上週期比例`, 'Proportion (%)'), (d,i)=>entries[i][1].filter(r=>d===0?r.biopsy&&r.pgt==='Euploid':qcAllBB(r)))
     });
   });
 }
@@ -2118,7 +2105,7 @@ function renderDoctorTab(records, cutYm) {
     const donorN = list.filter(r => r.isDonor).length;
     const pgtList = list.filter(r => r.biopsy);
     const eupN = pgtList.filter(r => r.pgt === 'Euploid').length;
-    const aaN = list.filter(r => r.grade === 'AA (頂級)').length;
+    const goodList = list.filter(qcAllBB);
     const avgEt = meanEtCount(list);
 
     const sigBadge = isTotal ? '—' : pSac===null ? `<span class="badge badge-na">無足夠比較資料</span>` : n < 10 ? `<span class="badge badge-na">樣本較少</span>` :
@@ -2135,8 +2122,8 @@ function renderDoctorTab(records, cutYm) {
       <td>${avgAge} 歲</td>
       <td>${pct(donorN, n)}</td>
       <td>${pct(pgtList.length, n)}</td>
-      <td>${pct(eupN, pgtList.length)}</td><td>${pct(pgtList.filter(r=>r.pgt==='PGD／PGT-M').length,pgtList.length)}</td>
-      <td>${pct(aaN, n)}</td>
+      <td>${pct(eupN, pgtList.length)}</td>
+      <td>${pct(goodList.length,n)} <span class="num-sub">(${drillCell(goodList.length+'/'+n,'【'+doc+'】全部植入胚胎BB以上',goodList)})</span></td>
       <td>${freezeCell(list)}</td><td>${avgEt==='—'?'—':avgEt+' 顆'}</td>
     </tr>`;
 
@@ -2148,7 +2135,7 @@ function renderDoctorTab(records, cutYm) {
       [`追蹤中空白筆數(≤${cutYm})`]: trkPendingList.length,
       '病患平均年齡': (avgAge === "—" ? null : Number(avgAge)), '受贈卵比例': pct(donorN, n),
       'PGT切片比例': pct(pgtList.length, n), '植入Euploid佔比': pct(eupN, pgtList.length),
-      '植入PGD／PGT-M佔比': pct(pgtList.filter(r=>r.pgt==='PGD／PGT-M').length,pgtList.length), '植入AA級佔比': pct(aaN, n), 'D5週期比例（D2–D7）': freezeDen(list).length?pct(freezeDen(list).filter(r=>r.freezeDay==='D5').length,freezeDen(list).length):'N/A', 'D5週期數':freezeDen(list).filter(r=>r.freezeDay==='D5').length,'可確認單一天數週期數':freezeDen(list).length,'平均植入顆數': avgEt==='—'?null:Number(avgEt)
+      '植入胚胎皆為BB以上之週期比例': pct(goodList.length,n), 'D5週期比例（D2–D7）': freezeDen(list).length?pct(freezeDen(list).filter(r=>r.freezeDay==='D5').length,freezeDen(list).length):'N/A', 'D5週期數':freezeDen(list).filter(r=>r.freezeDay==='D5').length,'可確認單一天數週期數':freezeDen(list).length,'平均植入顆數': avgEt==='—'?null:Number(avgEt)
     });
   });
 
@@ -2157,7 +2144,7 @@ function renderDoctorTab(records, cutYm) {
   document.getElementById('tab-doc').innerHTML = `
     <div class="card">
       <h2>主治醫師懷孕率、活產率與個案組成結構（Case-Mix）</h2>
-      <div class="desc">顯著性檢定以同院區其他有署名醫師週期為基準，排除個人週期；全部為整體成效參考。同步呈現每位醫師的病患平均年齡、受贈比例、PGT 切片比例、植入 Euploid 佔比與平均植入顆數；活產率已排除活產欄空白之未結案個案。<strong>點擊任一數字可檢視原始 Excel 明細。</strong></div>
+      <div class="desc">顯著性檢定以同院區其他有署名醫師週期為基準，排除個人週期；全部為整體成效參考。同步呈現每位醫師的病患平均年齡、受贈比例、PGT 切片比例、植入 Euploid 佔比、全部植入胚胎 BB 以上週期比例（分母為全部有效週期，未知不計入分子）與平均植入顆數；活產率已排除活產欄空白之未結案個案。<strong>點擊任一數字可檢視原始 Excel 明細。</strong></div>
       <div class="chart-box" style="height:320px; margin-bottom:20px;"><canvas id="chart_doc"></canvas></div>
       <div class="table-wrap">
         <table>
@@ -2166,7 +2153,7 @@ function renderDoctorTab(records, cutYm) {
               <th>主治醫師</th><th>總週期</th><th>臨床懷孕率 (sac)</th><th class="col-center">vs 同院區其他醫師</th>
               <th>已結案活產率 (≤${cutYm})</th><th>流產率 (活產=0或FHB=0/已結案sac)</th><th>追蹤中(空白)</th>
               <th>平均年齡</th><th>受贈比例</th>
-              <th>PGT 比例</th><th>植入 Euploid 佔比</th><th>植入 PGD／PGT-M 佔比</th><th>植入 AA 級佔比</th><th>D5比例（D2–D7）</th><th>平均植入顆數</th>
+              <th>PGT 比例</th><th>植入 Euploid 佔比</th><th>植入胚胎皆為 BB 以上之週期比例</th><th>D5比例（D2–D7）</th><th>平均植入顆數</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -2908,7 +2895,7 @@ let qxImageLib;
 function qxLoadImageLib(){if(window.ExcelJS)return Promise.resolve();if(!qxImageLib)qxImageLib=new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';e.onload=()=>window.ExcelJS?ok():no(Error('ExcelJS'));e.onerror=no;document.head.appendChild(e);}).catch(e=>{qxImageLib=null;throw e;});return qxImageLib;}
 function qxClone(v){if(Array.isArray(v))return v.map(qxClone);if(v&&Object.getPrototypeOf(v)===Object.prototype)return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,qxClone(x)]));return v;}
 function qxImage(el){const canvas=document.createElement('canvas');let w=1200,h=650;if(el.matches('.qc6plot')){const rows=[...el.querySelectorAll('.qc6plotrow')];h=100+rows.length*36;const scale=Math.min(8,16384/Math.max(w,h),Math.sqrt(64000000/(w*h)));canvas.width=Math.floor(w*scale);canvas.height=Math.floor(h*scale);const g=canvas.getContext('2d');g.scale(scale,scale);g.fillStyle='#fff';g.fillRect(0,0,w,h);g.font='bold 20px sans-serif';g.fillStyle='#403c3a';g.textAlign='center';g.fillText(qxTitle(el),w/2,28,w-40);g.font='15px sans-serif';g.fillText('−5 至 +5 SD｜分界 −3、−2、0｜超界點截於圖端',w/2,54);g.textAlign='left';rows.forEach((r,i)=>{const y=75+i*36;g.fillStyle='#403c3a';g.fillText(r.querySelector('span').textContent,15,y+17,470);const x=500,ww=590;[['#f4d5d8',0,.2],['#f9e5b9',.2,.1],['#f3efec',.3,.2],['#e5eee9',.5,.5]].forEach(([c,p,l])=>{g.fillStyle=c;g.fillRect(x+ww*p,y,ww*l,22)});const dot=r.querySelector('i');g.fillStyle=dot.classList.contains('action')?'#ac3948':dot.classList.contains('warn')?'#956016':'#3e796b';g.beginPath();g.arc(x+ww*parseFloat(dot.style.left)/100,y+11,6,0,Math.PI*2);g.fill();g.fillStyle='#403c3a';g.fillText(r.querySelector('b').textContent,1105,y+17);});}else{const c=Chart.getChart(el);if(!c)throw Error('Chart unavailable');w=Math.max(1000,Math.min(1800,c.width));h=Math.max(420,Math.round(w*c.height/Math.max(1,c.width)));h=Math.min(1400,h);canvas.width=w;canvas.height=h;const opts=qxClone(c.config.options||{});Object.assign(opts,{responsive:false,maintainAspectRatio:false,animation:false,devicePixelRatio:Math.min(8,16384/Math.max(w,h),Math.sqrt(64000000/(w*h))),events:[]});const data=qxClone(c.config.data);data.datasets.forEach((d,i)=>d.hidden=!c.isDatasetVisible(i));const white={id:'qxWhite',beforeDraw(ch){const g=ch.ctx;g.save();g.globalCompositeOperation='destination-over';g.fillStyle='#fff';g.fillRect(0,0,ch.width,ch.height);g.restore();}};const copy=new Chart(canvas,{type:c.config.type,data,options:opts,plugins:[...(c.config.plugins||[]),white]});copy.update('none');const url=canvas.toDataURL('image/png');copy.destroy();return {url,w,h};}return {url:canvas.toDataURL('image/png'),w,h};}
-function qxChartCounts(el,item){if(el.matches('.qc6plot'))return item?item.rows.filter(r=>r.z!==null).flatMap(r=>[['個人',r.a],['院內',r.b]].map(([side,list])=>({label:r.section+'｜'+r.label,series:side+' '+qc6metric,den:list,num:list.filter(x=>qcPositive(x,qc6metric)),value:r.z}))):[];const c=Chart.getChart(el),id=el.id;if(!c)return [];const role=['biopsyStaff','freezeStaff','thawStaff','etStaff'];const m=id.match(/^chart_(sac|lb|qual)_(\d+)$/);const out=[];c.data.datasets.forEach((ds,d)=>{if(!c.isDatasetVisible(d))return;c.data.labels.forEach((label,i)=>{let den=[],pred=r=>r.sacPos===1;if(m){const key=role[Number(m[2])];den=label==='全部'?roleTotal(qxRecords,key):(getStaffList(qxRecords,key).find(e=>e[0]===label)?.[1]||[]);if(m[1]==='sac'){const y=String(ds.label).match(/^(\d{4})/);if(y)den=den.filter(r=>String(r.year)===y[1]);}else if(m[1]==='lb'){den=den.filter(r=>r.isTracked&&!(r.sacPos===1&&r.lbStatus==='PENDING')&&(d===0||r.sacPos===1));pred=r=>r.lbStatus===(d===0?'LIVE_BIRTH':'CONFIRMED_LOSS');}else{if(d===0||d===3)den=den.filter(r=>r.biopsy);pred=r=>d===0?r.pgt==='Euploid':d===1?r.grade==='AA (頂級)':d===2?r.grade==='BC/CB/CC (較差)':r.pgt==='PGD／PGT-M';}}else if(id==='chart_doc'){den=label==='全部'?qxRecords:(getStaffList(qxRecords,'doctor').find(e=>e[0]===label)?.[1]||[]);if(d===1){den=den.filter(r=>r.isTracked&&!(r.sacPos===1&&r.lbStatus==='PENDING'));pred=r=>r.lbStatus==='LIVE_BIRTH';}}else if(id==='chart_strat'){den=qxRecords.filter(r=>(label==='全部'||r.ageBin===label)&&(d===2?r.isDonor:r.isDonor===false&&r.biopsy===(d===0)));}else if(id.startsWith('chart_ctrl_')){if(d!==0)return;const key=id.slice(11),name=String(label).replace(/\s*\(n=\d+\)\s*$/,'');const base=qcEligible(qcPeriod(qxRecords,qc5year),qc5metric);den=key==='month'?base.filter(r=>r.etDateStr.slice(0,7)===name):name==='全部'?(key==='doctor'?base:roleTotal(base,key)):(getStaffList(base,key).find(e=>e[0]===name)?.[1]||[]);pred=r=>qcPositive(r,qc5metric);}else return;out.push({label:String(label),series:ds.label,den,num:den.filter(pred),value:ds.data[i]});});});return out;}
+function qxChartCounts(el,item){if(el.matches('.qc6plot'))return item?item.rows.filter(r=>r.z!==null).flatMap(r=>[['個人',r.a],['院內',r.b]].map(([side,list])=>({label:r.section+'｜'+r.label,series:side+' '+qc6metric,den:list,num:list.filter(x=>qcPositive(x,qc6metric)),value:r.z}))):[];const c=Chart.getChart(el),id=el.id;if(!c)return [];const role=['biopsyStaff','freezeStaff','thawStaff','etStaff'];const m=id.match(/^chart_(sac|lb|qual)_(\d+)$/);const out=[];c.data.datasets.forEach((ds,d)=>{if(!c.isDatasetVisible(d))return;c.data.labels.forEach((label,i)=>{let den=[],pred=r=>r.sacPos===1;if(m){const key=role[Number(m[2])];den=label==='全部'?roleTotal(qxRecords,key):(getStaffList(qxRecords,key).find(e=>e[0]===label)?.[1]||[]);if(m[1]==='sac'){const y=String(ds.label).match(/^(\d{4})/);if(y)den=den.filter(r=>String(r.year)===y[1]);}else if(m[1]==='lb'){den=den.filter(r=>r.isTracked&&!(r.sacPos===1&&r.lbStatus==='PENDING')&&(d===0||r.sacPos===1));pred=r=>r.lbStatus===(d===0?'LIVE_BIRTH':'CONFIRMED_LOSS');}else{if(d===0)den=den.filter(r=>r.biopsy);pred=r=>d===0?r.pgt==='Euploid':qcAllBB(r);}}else if(id==='chart_doc'){den=label==='全部'?qxRecords:(getStaffList(qxRecords,'doctor').find(e=>e[0]===label)?.[1]||[]);if(d===1){den=den.filter(r=>r.isTracked&&!(r.sacPos===1&&r.lbStatus==='PENDING'));pred=r=>r.lbStatus==='LIVE_BIRTH';}}else if(id==='chart_strat'){den=qxRecords.filter(r=>(label==='全部'||r.ageBin===label)&&(d===2?r.isDonor:r.isDonor===false&&r.biopsy===(d===0)));}else if(id.startsWith('chart_ctrl_')){if(d!==0)return;const key=id.slice(11),name=String(label).replace(/\s*\(n=\d+\)\s*$/,'');const base=qcEligible(qcPeriod(qxRecords,qc5year),qc5metric);den=key==='month'?base.filter(r=>r.etDateStr.slice(0,7)===name):name==='全部'?(key==='doctor'?base:roleTotal(base,key)):(getStaffList(base,key).find(e=>e[0]===name)?.[1]||[]);pred=r=>qcPositive(r,qc5metric);}else return;out.push({label:String(label),series:ds.label,den,num:den.filter(pred),value:ds.data[i]});});});return out;}
 
 function qxTableRows(t){return Array.from(t.rows,r=>Array.from(r.cells,c=>{const v=c.textContent.trim().replace(/\s+/g,' ');return /^-?\d+(?:\.\d+)?$/.test(v)?Number(v):v.replace(/(\d+(?:\.\d+)?%|N\/A)\s*(\(\d+\/\d+\))/g,'$1\n$2');}));}
 function qxReportGroups(root,plots){const roles=['切片胚胎師','冷凍胚胎師','解凍胚胎師','植入胚胎師'];const groups=[];const cards=[...root.querySelectorAll('.card')];for(const card of cards){const images=plots.filter(p=>p.card===card);const tables=[...card.querySelectorAll('table')].filter(t=>t.closest('.card')===card);if(!images.length&&!tables.length)continue;const heading=card.querySelector('h2,h3')?.textContent.trim()||'統計分析';const role=roles.find(x=>heading.includes(x));groups.push({title:role||heading,heading,images,tables:tables.map(qxTableRows)});}const remaining=plots.filter(p=>!groups.some(g=>g.images.includes(p)));if(remaining.length)groups.push({title:'其他圖表',heading:'其他圖表',images:remaining,tables:[]});return groups;}
