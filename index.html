@@ -1024,7 +1024,7 @@ function qcAskSite(file){return new Promise(resolve=>{
    const storageKey='nuwa-qc-presentation-codes-v1';
    const registry=JSON.parse(localStorage.getItem(storageKey)||'{"doctor":[],"staff":[]}');
    function letters(n){let out='';for(n++;n>0;n=Math.floor((n-1)/26))out=String.fromCharCode(65+(n-1)%26)+out;return out;}
-   function alias(v,kind){if(v==null)return v;return String(v).split(/[,、，/]/).map(x=>{const n=x.trim();if(!n||['未知','無','NA','N/A','-','測試醫師','測試胚胎師'].includes(n))return n;const a=registry[kind];let i=a.indexOf(n);if(i<0){i=a.length;a.push(n);}return (kind==='doctor'?'醫師 ':'胚胎師 ')+letters(i);}).join(',');}
+   function alias(v,kind){if(v==null)return v;return String(v).split(/[,、，/]/).map(x=>{const n=x.trim();if(!n||['多人','外院','未知','無','NA','N/A','-','測試醫師','測試胚胎師'].includes(n))return n;const a=registry[kind];let i=a.indexOf(n);if(i<0){i=a.length;a.push(n);}return (kind==='doctor'?'醫師 ':'胚胎師 ')+letters(i);}).join(',');}
    const result=rows.map(r=>{const o={__excelRow:r.__excelRow,__qcBiopsy:r.__qcBiopsy};for(const k of Object.keys(COL_ALIASES)){let v=mcOriginalCol(r,k);if(k==='doctor')v=alias(v,'doctor');else if(QC_ALIAS_ROLES.includes(k))v=alias(qcAliasStaff(v),'staff');else if(k==='donor'&&v!=null){const t=String(v).trim().normalize('NFKC');v=['','無','無**'].includes(t)?t:'捐受贈';}o[COL_ALIASES[k][0]]=v;}return o;});
    localStorage.setItem(storageKey,JSON.stringify(registry));return result;
  }
@@ -1121,7 +1121,7 @@ const COL_ALIASES = {
 const QC_STAFF_ALIAS=Object.freeze({'黃詩惟':'蕭亦聆'});
 const QC_ALIAS_ROLES=['thawStaff','etStaff','biopsyStaff','freezeStaff'];
 function qcAliasStaff(v){return [...new Set(String(v??'').split(/[,、，/]/).map(n=>n.trim()).filter(Boolean).map(n=>Object.prototype.hasOwnProperty.call(QC_STAFF_ALIAS,n)?QC_STAFF_ALIAS[n]:n))].join(',');}
-function getCol(row,key){let v=mcOriginalCol(row,key);if(v&&QC_ALIAS_ROLES.includes(key))v=qcAliasStaff(v);if(!v||!row.__mcSite||new Set(mcFiles.map(f=>f.site)).size<2||!['doctor',...QC_ALIAS_ROLES].includes(key))return v;return String(v).split(/[,、，/]/).map(n=>n.trim()).filter(Boolean).map(n=>['測試胚胎師','測試醫師','無','NA','N/A','-'].includes(n)?n:n+'（'+row.__mcSite.replace(/[<>&"'/,、，]/g,'')+'）').join(',');}
+function getCol(row,key){let v=mcOriginalCol(row,key);if(v&&QC_ALIAS_ROLES.includes(key))v=qcAliasStaff(v);if(!v||!row.__mcSite||new Set(mcFiles.map(f=>f.site)).size<2||!['doctor',...QC_ALIAS_ROLES].includes(key))return v;return String(v).split(/[,、，/]/).map(n=>n.trim()).filter(Boolean).map(n=>['多人','外院','未知','測試胚胎師','測試醫師','無','NA','N/A','-'].includes(n)?n:n+'（'+row.__mcSite.replace(/[<>&"'/,、，]/g,'')+'）').join(',');}
 function qcStaffAudit(r){const out={};for(const [key,label] of [['biopsyStaff','切片'],['freezeStaff','冷凍'],['thawStaff','解凍'],['etStaff','植入']]){out['QC原始'+label+'人員']=mcOriginalCol(r.raw,key)??'';out['QC統計'+label+'人員']=(r[key]||[]).join(', ');}return out;}
 function mcOriginalCol(row, key) {
   const aliases = COL_ALIASES[key] || [key];
@@ -1495,7 +1495,7 @@ function populateMultiSelectFilters() {
       const v = getCol(r, k);
       if (!v) return;
       String(v).replace(/、|，|\//g, ',').split(',').map(x => x.trim()).filter(Boolean).forEach(n => {
-        if (n && n !== '測試胚胎師') rowStaffSet.add(n);
+        if (n && !['多人','外院','未知','測試胚胎師'].includes(n)) rowStaffSet.add(n);
       });
     });
     rowStaffSet.forEach(n => staffCycles.set(n, (staffCycles.get(n) || 0) + 1));
@@ -1643,7 +1643,7 @@ function runAnalysis() {
     const ageVal = validAge(getCol(r, 'age'));
     const docRaw = getCol(r, 'doctor');
 
-    const splitStaff = (v) => v ? String(v).replace(/、|，|\//g, ',').split(',').map(x => x.trim()).filter(n=>n && !['無','N/A','NA','-','NAN','NULL','NONE','未填寫','測試胚胎師'].includes(n.toUpperCase())) : [];
+    const splitStaff = (v) => v ? String(v).replace(/、|，|\//g, ',').split(',').map(x => x.trim()).filter(n=>n && !['多人','外院','未知','無','N/A','NA','-','NAN','NULL','NONE','未填寫','測試胚胎師'].includes(n.toUpperCase())) : [];
 
     const rec = {
       excelRow: r.__excelRow || '',
@@ -1734,7 +1734,7 @@ function getMasterStaffOrder() {
       const v = getCol(r, k);
       if (!v) return;
       String(v).replace(/、|，|\//g, ',').split(',').map(x => x.trim()).filter(Boolean).forEach(name => {
-        if (!name || name === '測試胚胎師') return;
+        if (!name || ['多人','外院','未知','測試胚胎師'].includes(name)) return;
         countMap.set(name, (countMap.get(name) || 0) + 1);
       });
     });
@@ -1763,7 +1763,7 @@ function getStaffList(records, roleKey) {
   records.forEach(r => {
     const list = Array.isArray(r[roleKey]) ? r[roleKey] : (r[roleKey] ? [r[roleKey]] : []);
     list.forEach(name => {
-      if (!name || name === '測試胚胎師') return;
+      if (!name || ['多人','外院','未知','測試胚胎師'].includes(name)) return;
       if (!map.has(name)) map.set(name, []);
       map.get(name).push(r);
     });
@@ -2083,6 +2083,7 @@ function renderQualityTab(records) {
 function renderDoctorTab(records, cutYm) {
   const docMap = new Map();
   records.forEach(r => {
+    if (['多人','外院'].includes(r.doctor)) return;
     if (!docMap.has(r.doctor)) docMap.set(r.doctor, []);
     docMap.get(r.doctor).push(r);
   });
@@ -2101,7 +2102,7 @@ function renderDoctorTab(records, cutYm) {
     const fhbList = list.filter(r => r.fhbPos === 1);
     const sac = sacList.length;
     const fhb = fhbList.length;
-    const other = isTotal ? [] : qcSameSitePeers(records.filter(r=>r.doctor && r.doctor!=='未知'),list);
+    const other = isTotal ? [] : qcSameSitePeers(records.filter(r=>r.doctor && !['未知','多人','外院'].includes(r.doctor)),list);
     const othSac=other.filter(r=>r.sacPos===1).length;
     const pSac = !isTotal && doc!=='未知' && other.length ? fisherExactTwoSided(sac,n-sac,othSac,other.length-othSac) : null;
 
@@ -3003,13 +3004,13 @@ let draft=null;
 const regRef=doc(db,'registry','initialization');
 const regSites=['台北','桃園','台中'];
 function regLetters(i){let a='';for(i++;i>0;i=Math.floor((i-1)/26))a=String.fromCharCode(65+(i-1)%26)+a;return a;}
-$('qcRegPreview').onclick=async()=>{draft=null;$('qcRegCommit').disabled=true;try{if(!admin)throw Error('需要最高管理者');if((await getDoc(regRef)).exists())throw Error('已完成初始化，不可重新編碼');await ensureXlsxLoaded();const groups={physicians:new Map(),embryologists:new Map()};for(let i=0;i<3;i++){const files=[...$('qcRegFile'+i).files];if(!files.length)throw Error('請選擇'+regSites[i]+'檔案');for(const file of files){const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});let rows=[];for(const sheet of wb.SheetNames){const candidate=parseSheetWithSmartHeader(wb.Sheets[sheet]);if(candidate.some(r=>parseDate(getCol(r,'etDate'))!==null)){rows=candidate;break;}}if(!rows.length)throw Error('無法辨識 '+regSites[i]+' 植入日期欄位');rows=await qcMapRows(rows);for(const r of rows){if(String(mcOriginalCol(r,'doctor')??'').replace(/\\s+/g,'')==='測試醫師')continue;for(const key of ['doctor',...QC_ALIAS_ROLES]){const group=groups[key==='doctor'?'physicians':'embryologists'];const v=key==='doctor'?mcOriginalCol(r,key):qcAliasStaff(mcOriginalCol(r,key));for(const name of String(v??'').split(/[,、，/]/).map(x=>x.trim()).filter(x=>x&&!['未知','無','NA','N/A','-','測試醫師','測試胚胎師'].includes(x))){if(!group.has(name))group.set(name,{name,sites:[]});const entry=group.get(name);if(!entry.sites.includes(regSites[i]))entry.sites.push(regSites[i]);}}}}}draft=Object.entries(groups).flatMap(([kind,m])=>[...m.values()].map((v,i)=>({...v,kind,code:regLetters(i)})));if(!draft.length)throw Error('無人員');$('qcRegOutput').textContent=draft.map(v=>v.kind+' '+v.code+' ｜ '+v.name+' ｜ '+v.sites.join('、')).join('\n');$('qcRegCommit').disabled=false;}catch(e){$('qcRegOutput').textContent=e.message;}};
+$('qcRegPreview').onclick=async()=>{draft=null;$('qcRegCommit').disabled=true;try{if(!admin)throw Error('需要最高管理者');if((await getDoc(regRef)).exists())throw Error('已完成初始化，不可重新編碼');await ensureXlsxLoaded();const groups={physicians:new Map(),embryologists:new Map()};for(let i=0;i<3;i++){const files=[...$('qcRegFile'+i).files];if(!files.length)throw Error('請選擇'+regSites[i]+'檔案');for(const file of files){const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});let rows=[];for(const sheet of wb.SheetNames){const candidate=parseSheetWithSmartHeader(wb.Sheets[sheet]);if(candidate.some(r=>parseDate(getCol(r,'etDate'))!==null)){rows=candidate;break;}}if(!rows.length)throw Error('無法辨識 '+regSites[i]+' 植入日期欄位');rows=await qcMapRows(rows);for(const r of rows){if(String(mcOriginalCol(r,'doctor')??'').replace(/\\s+/g,'')==='測試醫師')continue;for(const key of ['doctor',...QC_ALIAS_ROLES]){const group=groups[key==='doctor'?'physicians':'embryologists'];const v=key==='doctor'?mcOriginalCol(r,key):qcAliasStaff(mcOriginalCol(r,key));for(const name of String(v??'').split(/[,、，/]/).map(x=>x.trim()).filter(x=>x&&!['多人','外院','未知','無','NA','N/A','-','測試醫師','測試胚胎師'].includes(x))){if(!group.has(name))group.set(name,{name,sites:[]});const entry=group.get(name);if(!entry.sites.includes(regSites[i]))entry.sites.push(regSites[i]);}}}}}draft=Object.entries(groups).flatMap(([kind,m])=>[...m.values()].map((v,i)=>({...v,kind,code:regLetters(i)})));if(!draft.length)throw Error('無人員');$('qcRegOutput').textContent=draft.map(v=>v.kind+' '+v.code+' ｜ '+v.name+' ｜ '+v.sites.join('、')).join('\n')+'\n\n特殊分類（不編碼）：多人、外院、未知、無';$('qcRegCommit').disabled=false;}catch(e){$('qcRegOutput').textContent=e.message;}};
 $('qcRegCommit').onclick=async()=>{if(!admin||!draft||!confirm('確認永久代碼？初始化後不可重排。'))return;const entries=draft;$('qcRegCommit').disabled=true;try{if(entries.reduce((n,v)=>n+1+v.sites.length,1)>450)throw Error('人員數超過單次建檔限制');await runTransaction(db,async tx=>{if((await tx.get(regRef)).exists())throw Error('已初始化');for(const v of entries){const data={name:v.name,code:v.code,sites:v.sites,active:true,aliases:v.kind==='embryologists'&&v.name==='蕭亦聆'?['黃詩惟']:[]};tx.set(doc(db,v.kind,v.code),data);for(const site of v.sites)tx.set(doc(db,'sites',site,v.kind,v.code),{name:v.name,code:v.code,active:true});}tx.set(regRef,{initialized:true,count:entries.length,createdAt:new Date().toISOString()});});draft=null;$('qcRegOutput').textContent='首次建檔成功。分析頁尚未接入永久代碼。';}catch(e){$('qcRegOutput').textContent=e.message;$('qcRegCommit').disabled=false;}};
 
 
 async function rosterLoad(){if(!admin)return;const lines=[];for(const kind of ['physicians','embryologists']){const snap=await getDocs(collection(db,kind));lines.push(kind==='physicians'?'醫師':'胚胎師');const rows=snap.docs.map(d=>d.data()).sort((a,b)=>a.code.length-b.code.length||a.code.localeCompare(b.code));for(const v of rows)lines.push(v.code+' ｜ '+v.name+' ｜ '+(v.sites||[]).join('、')+' ｜ '+(v.active?'在職':'離職')+' ｜ '+(v.aliases||[]).join('、'));}$('qcRosterList').textContent=lines.join('\n');}
 $('qcRosterLoad').onclick=()=>rosterLoad().catch(e=>alert(e.message));
-$('qcRosterSave').onclick=async()=>{if(!admin)return;const kind=$('qcRosterKind').value,code=$('qcRosterCode').value.trim().toUpperCase(),name=$('qcRosterName').value.trim(),sites=[...document.querySelectorAll('.qcRosterSite:checked')].map(x=>x.value),active=$('qcRosterActive').checked;let aliases=[...new Set($('qcRosterAliases').value.split(/[,，、]/).map(x=>x.trim()).filter(x=>x&&x!==name))];if(kind==='embryologists'&&name==='蕭亦聆'&&!aliases.includes('黃詩惟'))aliases.push('黃詩惟');if(!name||!sites.length||code&&!/^[A-Z]+$/.test(code)||kind==='embryologists'&&name==='黃詩惟'){alert('請確認正式姓名、院區及代碼；黃詩惟應使用蕭亦聆');return;}if(!confirm('確認儲存人員資料？既有代碼不會重排。'))return;$('qcRosterSave').disabled=true;try{const snap=await getDocs(collection(db,kind));const rows=snap.docs.map(d=>d.data());const old=rows.find(v=>v.code===code);if(code&&!old)throw Error('既有代碼不存在');const names=new Set([name,...aliases,...(old&&old.name!==name?[old.name]:[]),...(old?.aliases||[])]);names.delete(name);aliases=[...names];if(rows.some(v=>v.code!==code&&[v.name,...(v.aliases||[])].some(n=>n===name||names.has(n))))throw Error('姓名或別名已存在');let next=code;if(!next){let i=0;while(rows.some(v=>v.code===regLetters(i)))i++;next=regLetters(i);if(rows.some(v=>v.code.length>next.length||v.code.length===next.length&&v.code>next))throw Error('名冊存在代碼缺口，請管理者檢查');}const target=doc(db,kind,next);await runTransaction(db,async tx=>{const init=await tx.get(regRef),current=await tx.get(target);if(!init.exists())throw Error('請先完成初始化');if(code?(!current.exists()||JSON.stringify(current.data())!==JSON.stringify(old)):current.exists())throw Error('資料已異動，請重新讀取');const data={name,code:next,sites,active,aliases,updatedAt:new Date().toISOString(),updatedBy:auth.currentUser.email};tx.set(target,data);for(const site of regSites){const ref=doc(db,'sites',site,kind,next);if(sites.includes(site))tx.set(ref,{name,code:next,active});else if(old?.sites?.includes(site))tx.delete(ref);}tx.set(regRef,{revision:(init.data().revision||0)+1},{merge:true});});await rosterLoad();alert('已儲存 '+next);}catch(e){alert(e.message);}finally{$('qcRosterSave').disabled=false;}};
+$('qcRosterSave').onclick=async()=>{if(!admin)return;const kind=$('qcRosterKind').value,code=$('qcRosterCode').value.trim().toUpperCase(),name=$('qcRosterName').value.trim(),sites=[...document.querySelectorAll('.qcRosterSite:checked')].map(x=>x.value),active=$('qcRosterActive').checked;let aliases=[...new Set($('qcRosterAliases').value.split(/[,，、]/).map(x=>x.trim()).filter(x=>x&&x!==name))];if(kind==='embryologists'&&name==='蕭亦聆'&&!aliases.includes('黃詩惟'))aliases.push('黃詩惟');if(['多人','外院','未知','無','測試醫師','測試胚胎師'].includes(name)||aliases.some(n=>['多人','外院','未知','無','測試醫師','測試胚胎師'].includes(n))||!name||!sites.length||code&&!/^[A-Z]+$/.test(code)||kind==='embryologists'&&name==='黃詩惟'){alert('請確認正式姓名、院區及代碼；黃詩惟應使用蕭亦聆');return;}if(!confirm('確認儲存人員資料？既有代碼不會重排。'))return;$('qcRosterSave').disabled=true;try{const snap=await getDocs(collection(db,kind));const rows=snap.docs.map(d=>d.data());const old=rows.find(v=>v.code===code);if(code&&!old)throw Error('既有代碼不存在');const names=new Set([name,...aliases,...(old&&old.name!==name?[old.name]:[]),...(old?.aliases||[])]);names.delete(name);aliases=[...names];if(rows.some(v=>v.code!==code&&[v.name,...(v.aliases||[])].some(n=>n===name||names.has(n))))throw Error('姓名或別名已存在');let next=code;if(!next){let i=0;while(rows.some(v=>v.code===regLetters(i)))i++;next=regLetters(i);if(rows.some(v=>v.code.length>next.length||v.code.length===next.length&&v.code>next))throw Error('名冊存在代碼缺口，請管理者檢查');}const target=doc(db,kind,next);await runTransaction(db,async tx=>{const init=await tx.get(regRef),current=await tx.get(target);if(!init.exists())throw Error('請先完成初始化');if(code?(!current.exists()||JSON.stringify(current.data())!==JSON.stringify(old)):current.exists())throw Error('資料已異動，請重新讀取');const data={name,code:next,sites,active,aliases,updatedAt:new Date().toISOString(),updatedBy:auth.currentUser.email};tx.set(target,data);for(const site of regSites){const ref=doc(db,'sites',site,kind,next);if(sites.includes(site))tx.set(ref,{name,code:next,active});else if(old?.sites?.includes(site))tx.delete(ref);}tx.set(regRef,{revision:(init.data().revision||0)+1},{merge:true});});await rosterLoad();alert('已儲存 '+next);}catch(e){alert(e.message);}finally{$('qcRosterSave').disabled=false;}};
 
 $('qcManagerSave').onclick=()=>save(true);$('qcManagerRevoke').onclick=()=>save(false);
 </script></body>
