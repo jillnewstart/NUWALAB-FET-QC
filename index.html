@@ -993,7 +993,7 @@ function qcAuditRender(){
 function qcAuditConfirm(){for(const x of qcAuditCollect(mcFiles).issues)qcAuditAcknowledged.add(x.row);document.getElementById('qcAuditPanel')?.remove();qcAuditRender();}
 function qcAuditExport(){const rows=qcAuditCollect(mcFiles).issues.map(x=>x.values);if(!rows.length)return;const safe=v=>{let t=String(v??'');if(/^[\s]*[=+\-@]/.test(t)||/^[\t\r\n]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};const csv='\uFEFF'+[qcAuditHeaders,...rows].map(r=>r.map(safe).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='QC_異常資料清單.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function qcStageAudit(){const host=document.getElementById('qcStageAudit');if(host)host.remove();const rows=rawRows.filter(r=>{const f=getCol(r,'isFet');return (Number(f)===1||String(f).trim()==='是'||(!r.__mcMapped&&f===null))&&parseDate(getCol(r,'etDate'))&&parseEtCount(getCol(r,'etCount'))>0;});const issues=rows.map(r=>{const p=getCol(r,'pgt'),g=getCol(r,'grade'),why=[];if(r.__qcBiopsy==='1'&&!hasBiopsy(p))why.push('已切片但結果未知');if(r.__qcBiopsy==='0'&&hasBiopsy(p))why.push('未切片但有PGT結果');if(['其他','未知'].includes(classifyGrade(g)))why.push('非囊胚等級或等級未知（不影響臨床成效納入）');return {r,why};}).filter(x=>x.why.length);const el=document.createElement('section');el.id='qcStageAudit';el.style.cssText='padding:12px;margin:12px 0;border:1px solid #ccd5dc;border-radius:10px';el.innerHTML='<details><summary>胚胎資料辨識稽核：待確認 '+issues.length+' 筆（全部啟用檔案）</summary><div style="overflow:auto;max-height:360px"><table><thead><tr><th>院區／檔案</th><th>Excel列</th><th>原始等級</th><th>原因</th></tr></thead><tbody>'+issues.map(({r,why})=>'<tr>'+[r.__mcSite+'／'+r.__mcFile,r.__excelRow,getCol(r,'grade'),why.join('；')].map(v=>'<td>'+qcEsc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>';const target=document.getElementById('loadedFileName');if(target)target.parentElement.appendChild(el);}
-function mcRefresh(){const active=mcFiles.filter(f=>f.active);rawRows=active.flatMap(f=>f.rows);qcMapped=active.some(f=>f.mapped);qcMapping={liveBirth:active.some(f=>!f.mapped||f.mapping.liveBirth)};mcPanel();qcAuditRender();document.getElementById('qcStageAudit')?.remove();document.getElementById('loadedFileName').textContent='已載入 '+active.length+' 個檔案';if(!rawRows.length){document.getElementById('dashboard').style.display='none';return;}autoSetDates();populateMultiSelectFilters();runAnalysis();}
+function mcRefresh(){qcRosterAuditRender();const active=mcFiles.filter(f=>f.active);rawRows=active.flatMap(f=>f.rows);qcMapped=active.some(f=>f.mapped);qcMapping={liveBirth:active.some(f=>!f.mapped||f.mapping.liveBirth)};mcPanel();qcAuditRender();document.getElementById('qcStageAudit')?.remove();document.getElementById('loadedFileName').textContent='已載入 '+active.length+' 個檔案';if(!rawRows.length){document.getElementById('dashboard').style.display='none';return;}autoSetDates();populateMultiSelectFilters();runAnalysis();}
 function mcToggle(i,v){mcFiles[i].active=v;mcRefresh();}function mcRemove(i){mcFiles.splice(i,1);mcRefresh();}function mcAll(){mcFiles.forEach(f=>f.active=true);mcRefresh();}
 const mcQueue=[]; async function mcLoad(files){mcQueue.push(...Array.from(files||[]));if(mcBusy)return;mcBusy=true;try{while(mcQueue.length)await loadExcelFile(mcQueue.shift());}finally{mcBusy=false;}}
 const qcLabels={etDay:'胚胎培養天數',etDate:'植入日期',isFet:'植入類型（FET=1／解凍）',doctor:'主治醫師',age:'年齡',thawStaff:'解凍人員',etStaff:'植入人員',biopsyStaff:'切片人員',freezeStaff:'冷凍人員',etCount:'植入顆數',sac:'Sac 數（臨床懷孕）',fhb:'FHB',liveBirth:'活產數',pgt:'PGT 詳細結果',grade:'胚胎等級',donor:'捐贈來源',biopsyFlag:'是否切片（0／1）'};
@@ -1020,18 +1020,30 @@ function qcAskSite(file){return new Promise(resolve=>{
 });}
 
  // Local presentation pseudonyms: not an authorization boundary.
- function qcAnonRows(rows){
-   const storageKey='nuwa-qc-presentation-codes-v1';
-   const registry=JSON.parse(localStorage.getItem(storageKey)||'{"doctor":[],"staff":[]}');
-   function letters(n){let out='';for(n++;n>0;n=Math.floor((n-1)/26))out=String.fromCharCode(65+(n-1)%26)+out;return out;}
-   function alias(v,kind){if(v==null)return v;return String(v).split(/[,、，/]/).map(x=>{const n=x.trim();if(!n||['多人','外院','未知','無','NA','N/A','-','測試醫師','測試胚胎師'].includes(n))return n;const a=registry[kind];let i=a.indexOf(n);if(i<0){i=a.length;a.push(n);}return (kind==='doctor'?'醫師 ':'胚胎師 ')+letters(i);}).join(',');}
-   const result=rows.map(r=>{const o={__excelRow:r.__excelRow,__qcBiopsy:r.__qcBiopsy};for(const k of Object.keys(COL_ALIASES)){let v=mcOriginalCol(r,k);if(k==='doctor')v=alias(v,'doctor');else if(QC_ALIAS_ROLES.includes(k))v=alias(qcAliasStaff(v),'staff');else if(k==='donor'&&v!=null){const t=String(v).trim().normalize('NFKC');v=['','無','無**'].includes(t)?t:'捐受贈';}o[COL_ALIASES[k][0]]=v;}return o;});
-   localStorage.setItem(storageKey,JSON.stringify(registry));return result;
+ function qcAnonRows(rows,roster,site){
+ const issues=[],labels={doctor:'主治醫師',biopsyStaff:'切片',freezeStaff:'冷凍',thawStaff:'解凍',etStaff:'植入'};
+ function alias(v,kind,r,k){
+ const tokens=String(v??'').trim().split(/[,、，]/).flatMap(x=>x.trim().toUpperCase()==='N/A'?[x]:x.split('/')).map(x=>x.trim()).filter(Boolean);
+ if(k==='biopsyStaff'&&r.__qcBiopsy!==true)return '';
+ const add=status=>issues.push({row:r.__excelRow,role:labels[k],status});
+ if(!tokens.length){add('缺漏');return '';}
+ const out=[];for(const n of tokens){
+ if(['多人','外院'].includes(n)){add(n);out.push(n);continue;}
+ if(['未知','無','NA','N/A','-','NAN','NULL','NONE','未填寫','測試醫師','測試胚胎師'].includes(n.toUpperCase())){add('缺漏或非個人');continue;}
+ const matches=roster.filter(x=>x.kind===(kind==='doctor'?'physicians':'embryologists')&&[x.name,...(x.aliases||[])].includes(n));
+ if(matches.length!==1){add(matches.length?'姓名衝突':'未登錄');continue;}
+ if(!matches[0].sites.includes(site)){add('院區異常');continue;}
+ out.push((kind==='doctor'?'醫師 ':'胚胎師 ')+matches[0].code);
+ }return [...new Set(out)].join(',');
  }
+   const result=rows.map(r=>{const o={__excelRow:r.__excelRow,__qcBiopsy:r.__qcBiopsy};for(const k of Object.keys(COL_ALIASES)){let v=mcOriginalCol(r,k);if(k==='doctor')v=alias(v,'doctor',r,k);else if(QC_ALIAS_ROLES.includes(k))v=alias(qcAliasStaff(v),'staff',r,k);else if(k==='donor'&&v!=null){const t=String(v).trim().normalize('NFKC');v=['','無','無**'].includes(t)?t:'捐受贈';}o[COL_ALIASES[k][0]]=v;}return o;});
 
+ return {rows:result,issues};
+}
+function qcRosterAuditRender(){let el=document.getElementById('qcRosterAudit');if(!el){el=document.createElement('section');el.id='qcRosterAudit';el.style.cssText='padding:16px;border:1px solid #ddd;margin:12px 0';document.getElementById('qcAdminPanel').after(el);}el.replaceChildren();const h=document.createElement('h3');h.textContent='人員資料品質稽核（匯入紀錄，非臨床有效週期）';el.append(h);for(const f of mcFiles.filter(f=>f.active)){const p=document.createElement('p');const counts={};for(const i of f.rosterIssues||[])counts[i.status]=(counts[i.status]||0)+1;p.textContent=f.site+'｜'+Object.entries(counts).map(([k,v])=>k+' '+v).join('、');el.append(p);const d=document.createElement('details'),sum=document.createElement('summary');sum.textContent='查看異常列號與職務';d.append(sum);const pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.textContent=(f.rosterIssues||[]).map(i=>'Excel '+i.row+'｜'+i.role+'｜'+i.status).join('\n');d.append(pre);el.append(d);}}
 async function loadExcelFile(file) {
   if (!file) return;
-  if(!confirm('本版為本機展示代碼模式，非權限控管。代碼對照保存在此瀏覽器，原始檔持有人仍可查看姓名。請勿於共用裝置使用具名資料。是否繼續？'))return;
+  if(!confirm('目前為最高管理者白名單測試模式，請使用去識別化測試檔。是否繼續？'))return;
   showUploadStatus(`⏳ 正在載入「<strong>${qcEsc(file.name)}</strong>」並解析資料，請稍候...`, false);
   try {
     await ensureXlsxLoaded();
@@ -1059,9 +1071,9 @@ async function loadExcelFile(file) {
     chosenRows = await qcMapRows(chosenRows);
     // 排除測試醫師整筆週期，必須早於日期、篩選器及所有統計。
     const mapped=qcMapped,mapping={...qcMapping};
-    const rows=qcAnonRows(chosenRows.filter(r=>String(getCol(r,'doctor')??'').replace(/\s+/g,'')!=='測試醫師')).map(r=>({...r,__mcMapped:mapped,__mcMapping:mapping,__mcSite:site.trim(),__mcFile:'檔案 '+(mcFiles.length+1),__mcSheet:'資料'}));
+    const roster=await window.qcReadRoster();const converted=qcAnonRows(chosenRows.filter(r=>String(getCol(r,'doctor')??'').replace(/\s+/g,'')!=='測試醫師'),roster,site.trim());const rows=converted.rows.map(r=>({...r,__mcMapped:mapped,__mcMapping:mapping,__mcSite:site.trim(),__mcFile:'檔案 '+(mcFiles.length+1),__mcSheet:'資料'}));
     if(!rows.length)throw new Error('無可分析資料');
-    mcFiles.push({site:site.trim(),name:'檔案 '+(mcFiles.length+1),signature,rows,mapped,mapping,active:true});mcRefresh();
+    mcFiles.push({site:site.trim(),name:'檔案 '+(mcFiles.length+1),signature,rows,mapped,mapping,rosterIssues:converted.issues,active:true});mcRefresh();
     document.getElementById('uploadStatusMsg').style.display = 'none';
   } catch (err) {
     if(mcFiles.length)mcRefresh();
@@ -1734,7 +1746,7 @@ function getMasterStaffOrder() {
       const v = getCol(r, k);
       if (!v) return;
       String(v).replace(/、|，|\//g, ',').split(',').map(x => x.trim()).filter(Boolean).forEach(name => {
-        if (!name || ['多人','外院','未知','測試胚胎師'].includes(name)) return;
+        if (!name || ['多人','外院','未知','無','測試胚胎師'].includes(name)) return;
         countMap.set(name, (countMap.get(name) || 0) + 1);
       });
     });
@@ -2997,10 +3009,11 @@ const state=t=>{$('qcAuthState').textContent=t;};
 async function list(){const host=$('qcManagerList');host.textContent='';const snap=await getDocs(collection(db,'managers'));snap.forEach(d=>{const p=document.createElement('p'),v=d.data();p.textContent=d.id+' ｜ '+(v.active?'啟用':'停用')+' ｜ '+(v.sites||[]).join('、');host.append(p);});}
 $('qcGoogleLogin').onclick=async()=>{try{const p=new GoogleAuthProvider();p.setCustomParameters({hd:'nuwacare.com',prompt:'select_account'});await signInWithPopup(auth,p);}catch(e){state('登入失敗：'+e.code);}};
 $('qcGoogleLogout').onclick=()=>signOut(auth);
-onAuthStateChanged(auth,async u=>{admin=false;$('qcAdminControls').hidden=true;$('qcGoogleLogout').hidden=!u;$('qcGoogleLogin').hidden=!!u;if(!u){state('展示代碼模式');return;}if(!u.emailVerified||!u.email?.toLowerCase().endsWith('@nuwacare.com')){await signOut(auth);state('僅接受已驗證公司帳號');return;}try{if(u.email==='wen.weng@nuwacare.com'){const a=await getDoc(doc(db,'admins',u.email));admin=a.exists()&&a.data().active===true;if(admin){$('qcAdminControls').hidden=false;state('最高管理者｜展示代碼模式');await list();return;}}state('公司帳號已登入｜具名權限尚未啟用');}catch(e){state('權限讀取失敗：'+e.code);}});
+onAuthStateChanged(auth,async u=>{admin=false;draft=null;$('qcAdminControls').hidden=true;$('qcGoogleLogout').hidden=!u;$('qcGoogleLogin').hidden=!!u;if(!u){state('展示代碼模式');return;}if(!u.emailVerified||!u.email?.toLowerCase().endsWith('@nuwacare.com')){await signOut(auth);state('僅接受已驗證公司帳號');return;}try{if(u.email==='wen.weng@nuwacare.com'){const a=await getDoc(doc(db,'admins',u.email));admin=a.exists()&&a.data().active===true;if(admin){$('qcAdminControls').hidden=false;state('最高管理者｜展示代碼模式');await list();return;}}state('公司帳號已登入｜具名權限尚未啟用');}catch(e){state('權限讀取失敗：'+e.code);}});
 async function save(active){if(!admin)return;const email=$('qcManagerEmail').value.trim().toLowerCase(),sites=[...document.querySelectorAll('.qcManagerSite:checked')].map(x=>x.value);if(!/^[^@\\s]+@nuwacare[.]com$/.test(email)||active&&!sites.length){alert('請輸入公司 Email 並選擇院區');return;}try{await setDoc(doc(db,'managers',email),{active,sites:active?sites:[],role:'manager'});await list();alert('授權紀錄已儲存；具名查看功能尚未啟用');}catch(e){alert('儲存失敗：'+e.code);}}
 
 let draft=null;
+window.qcReadRoster=async()=>{if(!admin||!auth.currentUser)throw Error('白名單測試僅限最高管理者');if(draft)return draft.map(v=>({...v,aliases:v.kind==='embryologists'&&v.name==='蕭亦聆'?['黃詩惟']:[]}));const out=[];for(const kind of ['physicians','embryologists']){const snap=await getDocs(collection(db,kind));for(const d of snap.docs)out.push({...d.data(),kind});}if(!out.length)throw Error('請先預覽永久名冊');return out;};
 const regRef=doc(db,'registry','initialization');
 const regSites=['台北','桃園','台中'];
 function regLetters(i){let a='';for(i++;i>0;i=Math.floor((i-1)/26))a=String.fromCharCode(65+(i-1)%26)+a;return a;}
