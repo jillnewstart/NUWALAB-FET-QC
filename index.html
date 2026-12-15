@@ -358,8 +358,11 @@ function loadFallbackScript(src) {
     color: var(--muted);
     margin-bottom: 18px;
   }
-  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 20px; }
-  @media (max-width: 960px) { .chart-row { grid-template-columns: 1fr; } }
+  .chart-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 24px; margin-bottom: 20px; min-width:0; max-width:100%; }
+  .chart-row > .chart-box { min-width:0; width:100%; max-width:100%; box-sizing:border-box; }
+  .chart-row > .chart-box > canvas { max-width:100%; }
+  .qc-role-empty { padding:24px 12px; text-align:center; color:var(--muted,#687075); border:1px solid var(--border); border-radius:6px; margin-bottom:20px; }
+  @media (max-width: 960px) { .chart-row { grid-template-columns: minmax(0,1fr); } }
   .chart-box {
     position: relative;
     height: 320px;
@@ -1886,6 +1889,7 @@ function renderEmbryologistTab(records, years, cutYm) {
   roles.forEach((role, idx) => {
     const roleShort = role.title.split('（')[0];
     const staffEntries = getStaffList(records, role.key);
+    if(!staffEntries.length){exportSheets[roleShort + '_成效檢定']=[];html+=`<div class="card"><h2>${role.title}</h2><div class="qc-role-empty">目前篩選條件無可辨識的個人人員資料（可能未提供欄位、未適用或人員缺漏），不代表成效為 0%。</div></div>`;return;}
     const allAssigned = [...new Set(staffEntries.flatMap(e => e[1]))];
     const totSacAll = allAssigned.reduce((s, r) => s + r.sacPos, 0);
 
@@ -2000,6 +2004,7 @@ function renderEmbryologistTab(records, years, cutYm) {
   roles.forEach((role, idx) => {
     const roleShort = role.title.split('（')[0];
     const staffEntries = withTotal(getStaffList(records, role.key).filter(e => e[1].length >= 5), roleTotal(records,role.key));
+    if(!document.getElementById(`chart_sac_${idx}`)){destroyChart(`sac_${idx}`);destroyChart(`lb_${idx}`);return;}
     const labels = staffEntries.map(e => e[0]);
     const yearColors = [
       NATURE_PALETTE.dustyTeal,
