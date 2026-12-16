@@ -1177,7 +1177,7 @@ function qcAskSite(file){return new Promise(resolve=>{
  if(['多人','外院'].includes(n)){add(n);out.push(n);continue;}
  if(['未知','無','NA','N/A','-','NAN','NULL','NONE','未填寫','測試醫師','測試胚胎師'].includes(n.toUpperCase())){add('缺漏或非個人');continue;}
  if(!roster){const prefix=kind==='doctor'?'醫師':'胚胎師';const m=n.match(/^(醫師|胚胎師)\s+([A-Z]+)$/);if(!m||m[1]!==prefix)throw Error('匿名分析請使用永久代碼化 Excel（例如醫師 A、胚胎師 B），不得含真實姓名。');out.push(prefix+' '+m[2]);continue;}
- const matches=roster.filter(x=>x.kind===(kind==='doctor'?'physicians':'embryologists')&&[x.name,...(x.aliases||[])].includes(n));
+ const token=n.match(/^(醫師|胚胎師)\s+([A-Z]+)$/);const matches=roster.filter(x=>x.kind===(kind==='doctor'?'physicians':'embryologists')&&(token?token[1]===(kind==='doctor'?'醫師':'胚胎師')&&String(x.code)===token[2]:[x.name,...(x.aliases||[])].includes(n)));
  if(matches.length!==1){add(matches.length?'姓名衝突':'未登錄');continue;}
  if(!matches[0].sites.includes(site)){add('院區異常');continue;}
  out.push((kind==='doctor'?'醫師 ':'胚胎師 ')+matches[0].code);
