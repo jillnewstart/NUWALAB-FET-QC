@@ -715,13 +715,36 @@ body{font-size:14px}body>header{padding:12px 16px 14px!important}body>header h1,
 #f_freezeDay>label:focus-within{outline:2px solid #55778D;outline-offset:2px}
 @media(max-width:600px){#f_freezeDay{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important}#f_freezeDay>label{min-width:0;min-height:44px;padding:6px 8px}}
 }
+</style><style id="qcCompactLanding20261216">
+@media screen {
+#qcAdminPanel{min-height:40px!important;padding:4px 0!important}
+#qcAdminPanel #qcGuideOpen{width:40px;height:40px;padding:7px;display:inline-flex;align-items:center;justify-content:center}
+body:has(#placeholder:not([style*="display: none"]):not([style*="display:none"])) > header{padding:8px 16px 10px!important}
+body:has(#placeholder:not([style*="display: none"]):not([style*="display:none"])) > .container{margin:10px auto;padding-bottom:16px}
+#placeholder{max-width:760px!important;padding:18px 24px!important;margin:8px auto!important;border-radius:18px!important;border-top:3px solid var(--primary)!important}
+#placeholder .qc53brand{gap:3px!important;margin-bottom:10px!important}
+#placeholder .qc53brand svg{width:44px!important;height:44px!important}
+#placeholder .qc53brand>div{font-size:24px!important}
+#placeholder>h2{font-size:19px!important;margin:10px 0 4px!important}
+#placeholder .qc53format{margin:4px auto 8px!important}
+#placeholder .qc-upload-zone{flex-direction:row!important;gap:8px!important;width:min(100%,400px);padding:8px 12px!important;margin:6px auto!important}
+#placeholder .qc-upload-zone svg{width:23px;height:23px;flex-shrink:0}
+#fileInput::file-selector-button{padding:8px 12px}
+#placeholder .qc53features{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px!important;margin:14px auto 0!important;max-width:620px!important}
+#placeholder .qc53features>span{min-width:0!important;padding:9px 5px!important;background:#F4F6F6!important;border:1px solid #E3E9EB;border-radius:10px!important;gap:3px!important}
+#placeholder .qc53features svg{width:20px;height:20px}
+#placeholder .qc53features strong{font-size:14px!important}
+#placeholder .qc53features small{font-size:11px!important}
+#qcMobileReady{margin-top:5px!important}
+@media(max-width:600px){#qcAdminPanel #qcGuideOpen{width:44px;height:44px}#placeholder{padding:12px!important}#placeholder .qc53brand>div{font-size:21px!important}#placeholder .qc53features strong{font-size:12px!important}#placeholder .qc53features small{font-size:10px!important}#placeholder .qc-upload-zone{padding:8px!important}#fileInput{min-width:0}}
+}
 </style></head>
-<body class="qc-landing"><section id="qcAdminPanel" style="margin:12px auto;max-width:1100px;padding:12px;text-align:right"><button id="qcGoogleLogin" type="button">主管登入</button> <button id="qcGoogleLogout" hidden>登出</button><button id="qcNamedToggle" type="button" hidden>顯示具名</button><span id="qcAuthState" style="margin-left:10px"></span><button id="qcAdminIcon" type="button" hidden title="系統管理中心" aria-label="系統管理中心" aria-expanded="false" onclick="const p=document.getElementById('qcAdminControls');p.classList.toggle('qc-panel-open');document.getElementById('qcAdminDrawer').open=p.classList.contains('qc-panel-open');this.setAttribute('aria-expanded',String(p.classList.contains('qc-panel-open')))"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/><circle cx="12" cy="12" r="8"/></svg></button><button id="qcAuditIcon" type="button" hidden title="人員資料品質稽核" aria-label="人員資料品質稽核" aria-expanded="false" onclick="const p=document.getElementById('qcRosterAudit');if(p){p.open=!p.open;this.setAttribute('aria-expanded',String(p.open));}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8 10l2 2 5-5M8 16h8"/></svg></button><div id="qcAdminControls" hidden style="text-align:left;padding:12px;border:1px solid #ddd;border-radius:10px;margin-top:10px"><details id="qcAdminDrawer"><summary>系統管理中心 <small>管理者專用</small></summary><div class="qc-admin-grid"><details class="qc-admin-card"><summary>01　主管權限管理</summary><div class="qc-admin-body"><div class="qc-admin-form"><input id="qcManagerEmail" type="email" placeholder="主管@nuwacare.com"><label><input type="checkbox" value="台北" class="qcManagerSite">台北</label> <label><input type="checkbox" value="桃園" class="qcManagerSite">桃園</label> <label><input type="checkbox" value="台中" class="qcManagerSite">台中</label> <button id="qcManagerSave">儲存授權</button> <button id="qcManagerRevoke">取消授權</button></div><div id="qcManagerList"></div></div></details><details class="qc-admin-card"><summary>02　人員代碼管理</summary><div class="qc-admin-body"><p>首次建檔：依序選擇台北、桃園、台中檔案。僅擷取人員姓名，不上傳臨床資料。</p><div id="qcRegistryInputs"><label style="display:block;margin:8px 0">台北 <input id="qcRegFile0" type="file" accept=".xlsx,.xls" multiple></label><label style="display:block;margin:8px 0">桃園 <input id="qcRegFile1" type="file" accept=".xlsx,.xls" multiple></label><label style="display:block;margin:8px 0">台中 <input id="qcRegFile2" type="file" accept=".xlsx,.xls" multiple></label></div><button id="qcRegPreview">預覽永久代碼</button> <button id="qcRegCommit" disabled>確認首次建檔</button><pre id="qcRegOutput" style="white-space:pre-wrap;max-height:360px;overflow:auto"></pre></div></details><details class="qc-admin-card"><summary>03　永久名冊維護</summary><div class="qc-admin-body"><div class="qc-admin-form"><button id="qcRosterLoad">讀取正式名冊</button> <button id="qcRosterNew" type="button">新增人員／清空表單</button><select id="qcRosterKind"><option value="physicians">醫師</option><option value="embryologists">胚胎師</option></select><input id="qcRosterCode" readonly placeholder="永久代碼（自動分配）"><input id="qcRosterName" placeholder="正式姓名"><input id="qcRosterAliases" placeholder="歷史姓名，以逗號分隔"><div><label><input type="checkbox" class="qcRosterSite" value="台北">台北</label> <label><input type="checkbox" class="qcRosterSite" value="桃園">桃園</label> <label><input type="checkbox" class="qcRosterSite" value="台中">台中</label> <label><input id="qcRosterActive" type="checkbox" checked>在職</label></div><button id="qcRosterSave">儲存人員</button></div><div id="qcRosterList" style="max-height:360px;overflow:auto"></div><p class="qc-admin-note">具名報表依院區授權顯示；正式名冊及權限仍須完成驗證。</p></div></details><details class="qc-admin-card"><summary>04　永久代碼化 Excel 轉換</summary><div class="qc-admin-body"><p>使用正式名冊，僅輸出分析必要欄位。請先以去識別化測試檔驗證。</p><div class="qc-admin-form"><select id="qcConvertSite"><option>台北</option><option>桃園</option><option>台中</option></select><input id="qcConvertFile" type="file" accept=".xlsx,.xls"><button id="qcConvertRun" type="button">轉換並下載 Excel</button></div><pre id="qcConvertStatus" style="white-space:pre-wrap"></pre></div></details></div></details></div></section>
+<body class="qc-landing"><section id="qcAdminPanel" style="margin:12px auto;max-width:1100px;padding:12px;text-align:right"><button id="qcGoogleLogin" type="button">主管登入</button> <button id="qcGoogleLogout" hidden>登出</button><button id="qcNamedToggle" type="button" hidden>顯示具名</button><span id="qcAuthState" style="margin-left:10px"></span><button id="qcAdminIcon" type="button" hidden title="系統管理中心" aria-label="系統管理中心" aria-expanded="false" onclick="const p=document.getElementById('qcAdminControls');p.classList.toggle('qc-panel-open');document.getElementById('qcAdminDrawer').open=p.classList.contains('qc-panel-open');this.setAttribute('aria-expanded',String(p.classList.contains('qc-panel-open')))"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/><circle cx="12" cy="12" r="8"/></svg></button><button id="qcAuditIcon" type="button" hidden title="人員資料品質稽核" aria-label="人員資料品質稽核" aria-expanded="false" onclick="const p=document.getElementById('qcRosterAudit');if(p){p.open=!p.open;this.setAttribute('aria-expanded',String(p.open));}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8 10l2 2 5-5M8 16h8"/></svg></button><button type="button" id="qcGuideOpen" title="系統使用手冊" aria-label="系統使用手冊" aria-haspopup="dialog"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 6v15M12 6C8 3 4 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-2-1-6-1-10 2Z"/></svg></button><div id="qcAdminControls" hidden style="text-align:left;padding:12px;border:1px solid #ddd;border-radius:10px;margin-top:10px"><details id="qcAdminDrawer"><summary>系統管理中心 <small>管理者專用</small></summary><div class="qc-admin-grid"><details class="qc-admin-card"><summary>01　主管權限管理</summary><div class="qc-admin-body"><div class="qc-admin-form"><input id="qcManagerEmail" type="email" placeholder="主管@nuwacare.com"><label><input type="checkbox" value="台北" class="qcManagerSite">台北</label> <label><input type="checkbox" value="桃園" class="qcManagerSite">桃園</label> <label><input type="checkbox" value="台中" class="qcManagerSite">台中</label> <button id="qcManagerSave">儲存授權</button> <button id="qcManagerRevoke">取消授權</button></div><div id="qcManagerList"></div></div></details><details class="qc-admin-card"><summary>02　人員代碼管理</summary><div class="qc-admin-body"><p>首次建檔：依序選擇台北、桃園、台中檔案。僅擷取人員姓名，不上傳臨床資料。</p><div id="qcRegistryInputs"><label style="display:block;margin:8px 0">台北 <input id="qcRegFile0" type="file" accept=".xlsx,.xls" multiple></label><label style="display:block;margin:8px 0">桃園 <input id="qcRegFile1" type="file" accept=".xlsx,.xls" multiple></label><label style="display:block;margin:8px 0">台中 <input id="qcRegFile2" type="file" accept=".xlsx,.xls" multiple></label></div><button id="qcRegPreview">預覽永久代碼</button> <button id="qcRegCommit" disabled>確認首次建檔</button><pre id="qcRegOutput" style="white-space:pre-wrap;max-height:360px;overflow:auto"></pre></div></details><details class="qc-admin-card"><summary>03　永久名冊維護</summary><div class="qc-admin-body"><div class="qc-admin-form"><button id="qcRosterLoad">讀取正式名冊</button> <button id="qcRosterNew" type="button">新增人員／清空表單</button><select id="qcRosterKind"><option value="physicians">醫師</option><option value="embryologists">胚胎師</option></select><input id="qcRosterCode" readonly placeholder="永久代碼（自動分配）"><input id="qcRosterName" placeholder="正式姓名"><input id="qcRosterAliases" placeholder="歷史姓名，以逗號分隔"><div><label><input type="checkbox" class="qcRosterSite" value="台北">台北</label> <label><input type="checkbox" class="qcRosterSite" value="桃園">桃園</label> <label><input type="checkbox" class="qcRosterSite" value="台中">台中</label> <label><input id="qcRosterActive" type="checkbox" checked>在職</label></div><button id="qcRosterSave">儲存人員</button></div><div id="qcRosterList" style="max-height:360px;overflow:auto"></div><p class="qc-admin-note">具名報表依院區授權顯示；正式名冊及權限仍須完成驗證。</p></div></details><details class="qc-admin-card"><summary>04　永久代碼化 Excel 轉換</summary><div class="qc-admin-body"><p>使用正式名冊，僅輸出分析必要欄位。請先以去識別化測試檔驗證。</p><div class="qc-admin-form"><select id="qcConvertSite"><option>台北</option><option>桃園</option><option>台中</option></select><input id="qcConvertFile" type="file" accept=".xlsx,.xls"><button id="qcConvertRun" type="button">轉換並下載 Excel</button></div><pre id="qcConvertStatus" style="white-space:pre-wrap"></pre></div></details></div></details></div></section>
 <header>
   <h1>解凍胚胎植入實驗室品管與臨床成效分析</h1>
   <p>臨床成效 · 品質監測 · 個人品管｜臨床資料於本機瀏覽器運算</p>
 </header>
-<div class="qc-guide-entry"><button type="button" id="qcGuideOpen" aria-haspopup="dialog">▤ 系統使用手冊</button></div>
+
 
 <div class="container">
   <!-- Initial Upload View (Clean landing state before file is loaded) -->
@@ -736,7 +759,7 @@ body{font-size:14px}body>header{padding:12px 16px 14px!important}body>header h1,
     </div>
     <div id="qcMobileReady" style="font-size:12px;color:var(--muted);margin-top:10px;">若選檔後無反應，請使用 Safari 開啟正式網頁（iPhone 檔案預覽可能不支援 JavaScript）。</div>
     <div style="font-size:12px; color:var(--muted); margin-top:10px;">選擇或拖曳 Excel 檔案，即可開始分析。一般人員請使用永久代碼化檔案。</div>
-    <div class="qc53features"><span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M6 15l5-5 4 3 5-7"/></svg><strong>臨床成效</strong><small>CPR / LBR / MR</small></span><span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 18h18M3 12h18" stroke-dasharray="2 3"/><path d="m3 14 5-4 4 5 4-7 5 3"/></svg><strong>品質監測</strong><small>SD / Z-score</small></span><span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></svg><strong>個人品管</strong><small>KPI Reports</small></span></div><div class="qc-landing-guide"><button type="button" aria-haspopup="dialog" onclick="document.getElementById('qcGuideOpen').click()"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v15M12 6C8 3 4 3 2 4v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-2-1-6-1-10 2Z"/></svg> 系統使用手冊</button><div>操作指南・統計方法・品質判讀</div></div><div id="uploadStatusMsg" style="display:none; max-width:680px; margin:16px auto 0; padding:10px 14px; border-radius:5px; font-size:13px; text-align:left;"></div>
+    <div class="qc53features"><span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M6 15l5-5 4 3 5-7"/></svg><strong>臨床成效</strong><small>CPR / LBR / MR</small></span><span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 18h18M3 12h18" stroke-dasharray="2 3"/><path d="m3 14 5-4 4 5 4-7 5 3"/></svg><strong>品質監測</strong><small>SD / Z-score</small></span><span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></svg><strong>個人品管</strong><small>KPI Reports</small></span></div><div id="uploadStatusMsg" style="display:none; max-width:680px; margin:16px auto 0; padding:10px 14px; border-radius:5px; font-size:13px; text-align:left;"></div>
   </div>
 
   <!-- Main Analysis Dashboard (Revealed after file upload, with integrated Filter Panel at top) -->
@@ -1666,7 +1689,7 @@ function populateMultiSelectFilters() {
     });
     rowStaffSet.forEach(n => staffCycles.set(n, (staffCycles.get(n) || 0) + 1));
   });
-  const sortedDocs = [...docCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'));
+  const sortedDocs = [...docCount.entries()].sort((a, b) => qcPersonOrder(a[0],b[0]));
   const docBox = document.getElementById('f_doctor');
   docBox.innerHTML = sortedDocs.map(([d, c]) =>
     `<label class="chk-pill"><span class="chk-pill-left"><input type="checkbox" value="${d}" onchange="onCheckboxFilterChange(this)"><span class="chk-pill-name" title="${d}">${d}</span></span><span class="chk-pill-count">${c}</span></label>`
@@ -1892,6 +1915,12 @@ function runAnalysis() {
 }
 
 // Build a unified master ranking of all embryologists across the entire file so their order is 100% consistent across every role, tab, and chart
+function qcPersonOrder(a,b){
+ const site=n=>String(n).match(/（([^）]+)）$/)?.[1]||'';
+ const code=n=>String(n).match(/(?:醫師|胚胎師)\s+([A-Z]+)(?=\s|（|$)/)?.[1]||'';
+ const x=code(a),y=code(b);
+ return msOrder(site(a),site(b)) || (x&&y?x.length-y.length||x.localeCompare(y,'en'):x?-1:y?1:0) || String(a).localeCompare(String(b),'zh-Hant');
+}
 function getMasterStaffOrder() {
   const countMap = new Map();
   rawRows.forEach(r => {
@@ -1906,7 +1935,7 @@ function getMasterStaffOrder() {
     });
   });
   return [...countMap.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'))
+    .sort((a, b) => qcPersonOrder(a[0],b[0]))
     .map(e => e[0]);
 }
 
@@ -1921,7 +1950,7 @@ function getMasterDoctorOrder() {
     const name = v ? String(v).trim() : '未知';
     counts.set(name, (counts.get(name) || 0) + 1);
   });
-  return [...counts.entries()].sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0], 'zh-Hant')).map(e=>e[0]);
+  return [...counts.entries()].sort((a,b)=>qcPersonOrder(a[0],b[0])).map(e=>e[0]);
 }
 function getStaffList(records, roleKey) {
   const masterOrder = roleKey === 'doctor' ? getMasterDoctorOrder() : getMasterStaffOrder();
@@ -3112,7 +3141,7 @@ const msUnique=a=>[...new Set(a)];
 const msRank=s=>/台北|臺北/.test(s)?0:/桃園/.test(s)?1:/台中|臺中/.test(s)?2:3;
 const msOrder=(a,b)=>msRank(a)-msRank(b)||a.localeCompare(b,'zh-Hant');
 const msStaffOriginal=getStaffList;
-getStaffList=function(records,key){return msStaffOriginal(key==='biopsyStaff'?records.filter(r=>r.biopsy===true):records,key).map(([n,a])=>[n,msUnique(a)]).sort((a,b)=>msOrder(msSite(a[1][0]),msSite(b[1][0])));};
+getStaffList=function(records,key){return msStaffOriginal(key==='biopsyStaff'?records.filter(r=>r.biopsy===true):records,key).map(([n,a])=>[n,msUnique(a)]).sort((a,b)=>msOrder(msSite(a[1][0]),msSite(b[1][0]))||qcPersonOrder(a[0],b[0]));};
 function msTotals(entries,rows){return rows.length?[['全部',rows],...entries]:entries;}
 let msPeriodChoice=null;
 function msOverview(records,years){
